@@ -2,6 +2,7 @@ package com.kickoff.be.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kickoff.be.common.ServiceName;
 import com.kickoff.be.support.dto.FaqItem;
 import com.kickoff.be.support.service.SupportKnowledge;
 import java.io.IOException;
@@ -39,6 +40,21 @@ class SupportKnowledgeTest extends IntegrationTestSupport {
             // 답변이 비면 버튼을 눌러도 아무 말도 안 나온다. 질문만 있는 FAQ 는 없는 것만 못하다.
             assertThat(item.answer()).isNotBlank();
         });
+    }
+
+    /**
+     * 이름에 "리그"가 들어가 리그전을 묻는 사람이 생긴다 (2026-11-27 이름 확정).
+     * FAQ 에 답이 없으면 그 질문이 전부 운영자에게 몰린다.
+     */
+    @Test
+    @DisplayName("리그전 여부를 FAQ 가 답한다")
+    void faqAnswersTheLeagueQuestion() {
+        assertThat(knowledge.faq())
+                .anySatisfy(item -> {
+                    assertThat(item.question()).contains("리그");
+                    assertThat(item.answer())
+                            .as("있다고 읽히면 안 된다").startsWith("없습니다");
+                });
     }
 
     @Test
@@ -99,7 +115,7 @@ class SupportKnowledgeTest extends IntegrationTestSupport {
     void documentIsOnClasspath() {
         // v1.21.0 에서 이 검사가 없어 배포 이미지에 문서가 안 실렸고, 운영에서만 500 이
         // 났다. 이제 빌드가 먼저 멈추지만, 클래스패스에서 실제로 읽히는지도 함께 본다.
-        assertThat(read()).contains("킥오프 고객센터");
+        assertThat(read()).contains(ServiceName.FULL + " 고객센터");
     }
 
     private String read() {

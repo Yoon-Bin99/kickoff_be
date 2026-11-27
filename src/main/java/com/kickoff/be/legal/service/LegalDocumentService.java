@@ -1,5 +1,6 @@
 package com.kickoff.be.legal.service;
 
+import com.kickoff.be.common.ServiceName;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -60,11 +61,11 @@ public class LegalDocumentService {
     private final Map<String, String> cache = new ConcurrentHashMap<>();
 
     public String terms() {
-        return page("terms-of-service.md", "킥오프 이용약관");
+        return page("terms-of-service.md", ServiceName.FULL + " 이용약관");
     }
 
     public String privacy() {
-        return page("privacy-policy.md", "킥오프 개인정보처리방침");
+        return page("privacy-policy.md", ServiceName.FULL + " 개인정보처리방침");
     }
 
     private String page(String fileName, String title) {
