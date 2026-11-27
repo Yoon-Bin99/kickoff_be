@@ -2,6 +2,7 @@ package com.kickoff.be.report.dto;
 
 import com.kickoff.be.report.entity.Report;
 import com.kickoff.be.report.entity.ReportReason;
+import com.kickoff.be.report.entity.ReportSource;
 import com.kickoff.be.report.entity.ReportStatus;
 import com.kickoff.be.report.entity.ReportTargetType;
 import java.time.OffsetDateTime;
@@ -24,13 +25,15 @@ public record ReportSummary(
         long reporterCount,
         boolean autoHidden,
         OffsetDateTime hiddenUntil,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        /** 들어온 경로 (v1.40.0). 앱 안의 신고는 {@code APP}. */
+        ReportSource source
 ) {
 
     public static ReportSummary of(Report report, long reporterCount,
                                    OffsetDateTime hiddenUntil) {
         return new ReportSummary(report.getId(), report.getTargetType(), report.getTargetId(),
                 report.getReason(), report.getStatus(), reporterCount, report.isAutoHidden(),
-                hiddenUntil, report.getCreatedAt());
+                hiddenUntil, report.getCreatedAt(), report.getSource());
     }
 }

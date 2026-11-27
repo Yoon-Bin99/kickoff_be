@@ -2,6 +2,7 @@ package com.kickoff.be.report.dto;
 
 import com.kickoff.be.common.ModerationResponse;
 import com.kickoff.be.report.entity.ReportReason;
+import com.kickoff.be.report.entity.ReportSource;
 import com.kickoff.be.report.entity.ReportStatus;
 import com.kickoff.be.report.entity.ReportTargetType;
 import com.kickoff.be.report.entity.RightsHolder;
@@ -34,6 +35,14 @@ public record ReportDetail(
         boolean autoHidden,
         OffsetDateTime hiddenUntil,
         OffsetDateTime createdAt,
+        /** 들어온 경로 (v1.40.0). 앱 안의 신고는 {@code APP}. */
+        ReportSource source,
+        /**
+         * 운영자가 등록할 때 적은 접수 메모 (v1.40.0). 앱 신고는 null.
+         *
+         * <b>여기로만 나간다</b> — 어떤 통지에도 싣지 않는다.
+         */
+        String operatorNote,
         RightsHolder rightsHolder,
         String detail,
         Party reporter,

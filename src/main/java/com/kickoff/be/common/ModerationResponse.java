@@ -38,10 +38,15 @@ public record ModerationResponse(ModerationStatus status, OffsetDateTime until) 
      * 것이 법이 요구하는 바</b>라서(정보통신망법 제44조의2 제2항), 조용히 없애거나 404 로
      * 답하지 않는다.
      */
-    public static String messageFor(ModerationStatus status, boolean review) {
+    public static String messageFor(Moderation moderation, boolean review) {
         String what = review ? "리뷰" : "게시물";
-        return status == ModerationStatus.REMOVED
-                ? "운영 정책에 따라 삭제된 %s입니다.".formatted(what)
+        if (moderation.getStatus() == ModerationStatus.REMOVED) {
+            return "운영 정책에 따라 삭제된 %s입니다.".formatted(what);
+        }
+        // 운영자가 등록한 신고만으로 가려진 자리에는 "신고"를 말하지 않는다 (v1.40.0) —
+        // 신고한 사람이 없는 건이라 사실과 다르다.
+        return moderation.isByOperator()
+                ? "운영 기준에 따라 임시로 가려진 %s입니다.".formatted(what)
                 : "신고로 임시로 가려진 %s입니다.".formatted(what);
     }
 }

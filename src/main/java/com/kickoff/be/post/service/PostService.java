@@ -492,7 +492,7 @@ public class PostService {
 
     private BusinessException moderated(MatchPost post) {
         return new BusinessException(ErrorCode.CONTENT_MODERATED,
-                ModerationResponse.messageFor(post.getModeration().getStatus(), false));
+                ModerationResponse.messageFor(post.getModeration(), false));
     }
 
     /**

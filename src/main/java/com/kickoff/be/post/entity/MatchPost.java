@@ -264,6 +264,11 @@ public class MatchPost extends BaseTimeEntity {
         this.moderation = Moderation.hiddenFrom(now);
     }
 
+    /** 운영자가 등록한 신고만으로 가린다 (계약서 §7-2, v1.40.0) — 표시 문구가 다르다. */
+    public void hideByOperator(OffsetDateTime now) {
+        this.moderation = Moderation.hiddenByOperatorFrom(now);
+    }
+
     /** 운영자 삭제 (계약서 §7-2). 행은 남는다 — 그 자리에 조치 사실을 표시해야 한다. */
     public void removeByOperator() {
         this.moderation = Moderation.removed();

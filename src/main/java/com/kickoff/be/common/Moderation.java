@@ -37,9 +37,23 @@ public class Moderation {
     @Column(name = "moderation_until")
     private OffsetDateTime until;
 
-    private Moderation(ModerationStatus status, OffsetDateTime until) {
+    /**
+     * 이 가림이 <b>운영자가 등록한 신고만으로</b> 걸렸는지 (계약서 §7-2, v1.40.0).
+     *
+     * 그러면 그 자리의 표시와 통지가 "신고가 접수되어"가 아니라 "운영 기준에 맞지 않는
+     * 것으로 확인되어"가 된다 — 신고한 사람이 없는 건에 신고를 말하면 사실과 다르다.
+     *
+     * <b>왜 저장하는가.</b> 그릴 때 신고 표를 다시 뒤져 판정할 수도 있지만, 신고 기록은
+     * 보관 기간이 지나면 지워진다({@code ReportRetentionJob}) — 그 뒤로는 같은 글의
+     * 문구가 조용히 바뀐다. 조치한 순간의 사실이므로 조치와 함께 남긴다.
+     */
+    @Column(name = "moderation_by_operator", nullable = false)
+    private boolean byOperator;
+
+    private Moderation(ModerationStatus status, OffsetDateTime until, boolean byOperator) {
         this.status = status;
         this.until = until;
+        this.byOperator = byOperator;
     }
 
     /**
@@ -49,12 +63,23 @@ public class Moderation {
      * 7자리가 되고, 저장 전(메모리)과 저장 후(DB) 값의 모양이 달라진다.
      */
     public static Moderation hiddenFrom(OffsetDateTime now) {
-        return new Moderation(ModerationStatus.HIDDEN,
-                now.plus(HIDE_DAYS, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MILLIS));
+        return hidden(now, false);
     }
 
+    /** 운영자가 등록한 신고만으로 가린다 (계약서 §7-2, v1.40.0) — 표시 문구가 다르다. */
+    public static Moderation hiddenByOperatorFrom(OffsetDateTime now) {
+        return hidden(now, true);
+    }
+
+    private static Moderation hidden(OffsetDateTime now, boolean byOperator) {
+        return new Moderation(ModerationStatus.HIDDEN,
+                now.plus(HIDE_DAYS, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MILLIS),
+                byOperator);
+    }
+
+    /** 삭제는 문구가 신고를 말하지 않으므로 경로를 구별하지 않는다 (계약서 §7-2). */
     public static Moderation removed() {
-        return new Moderation(ModerationStatus.REMOVED, null);
+        return new Moderation(ModerationStatus.REMOVED, null, false);
     }
 
     /**
@@ -75,7 +100,7 @@ public class Moderation {
 
     /** 조치가 아예 걸린 적 없는 상태. 엔티티의 필드를 null 로 두지 않기 위한 값이다. */
     public static Moderation none() {
-        return new Moderation(null, null);
+        return new Moderation(null, null, false);
     }
 
     public boolean isRemoved() {

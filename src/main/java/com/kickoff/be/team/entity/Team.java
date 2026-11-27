@@ -77,7 +77,10 @@ public class Team extends BaseTimeEntity {
             @AttributeOverride(name = "status",
                     column = @Column(name = "introduction_moderation_status", length = 20)),
             @AttributeOverride(name = "until",
-                    column = @Column(name = "introduction_moderation_until"))
+                    column = @Column(name = "introduction_moderation_until")),
+            @AttributeOverride(name = "byOperator",
+                    column = @Column(name = "introduction_moderation_by_operator",
+                            nullable = false))
     })
     private Moderation introductionModeration = Moderation.none();
 
@@ -156,6 +159,11 @@ public class Team extends BaseTimeEntity {
     /** 소개를 임시로 가린다 (계약서 §7-2). 소개 자체는 남는다 — 기한이 지나면 돌아온다. */
     public void hideIntroduction(OffsetDateTime now) {
         this.introductionModeration = Moderation.hiddenFrom(now);
+    }
+
+    /** 운영자가 등록한 신고만으로 가린다 (계약서 §7-2, v1.40.0) — 표시 문구가 다르다. */
+    public void hideIntroductionByOperator(OffsetDateTime now) {
+        this.introductionModeration = Moderation.hiddenByOperatorFrom(now);
     }
 
     /**

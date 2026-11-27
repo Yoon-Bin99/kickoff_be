@@ -31,6 +31,10 @@ public class TeamMemberService {
 
     private final TeamMemberRepository teamMemberRepository;
     private final TeamAuthz teamAuthz;
+    // 운영자 삭제의 감독 통지에 쓴다 (계약서 §7-2, v1.40.0). 문구는 통지 문구가 모인
+    // report-notice.properties 에 있다 — 통지 문장을 두 곳에 두지 않으려는 것이다.
+    private final com.kickoff.be.support.service.SupportService supportService;
+    private final com.kickoff.be.report.service.ReportNotices notices;
 
     /**
      * 등번호 오름차순, 등번호 없는 팀원은 뒤에 이름순.
@@ -94,6 +98,35 @@ public class TeamMemberService {
     public void delete(Long teamId, Long memberId, User user) {
         teamAuthz.requireWriter(teamId, user);
         teamMemberRepository.delete(findMember(teamId, memberId));
+    }
+
+    /**
+     * 운영자가 명단의 한 줄을 지운다 (계약서 §7-2 운영자 API, v1.40.0).
+     *
+     * <b>왜 운영자 수단이 필요한가.</b> 명단은 감독이 손으로 적는 <b>다른 사람의 이름</b>
+     * 이다. 가입한 적 없는 사람이 "내 이름을 빼 달라"고 했는데 감독이 응하지 않으면,
+     * 그 사람에게는 더 할 수 있는 일이 없다 — 앱에 계정이 없어서 스스로 지울 수도 없다.
+     *
+     * <b>계정과 이어진 줄은 지우지 않는다.</b> 그 사람은 스스로 팀에서 나가거나 탈퇴할 수
+     * 있고, 이어진 줄을 지우는 것은 강퇴라서 성질이 다르다.
+     *
+     * 지우는 방식은 감독의 삭제와 같다. 스쿼드에서 그 줄을 가리키던 자리는 DB 가 비운다
+     * ({@code ON DELETE SET NULL}) — 과거 스쿼드가 함께 사라지지 않는다.
+     *
+     * 운영자 인증과 접속기록은 컨트롤러에서 {@code OperatorGuard} 가 본다.
+     */
+    @Transactional
+    public void deleteByOperator(Long teamId, Long memberId) {
+        Team team = teamAuthz.requireTeam(teamId);
+        TeamMember member = findMember(teamId, memberId);
+        if (member.isLinkedToAccount()) {
+            throw new BusinessException(ErrorCode.MEMBER_HAS_ACCOUNT);
+        }
+        teamMemberRepository.delete(member);
+        // 감독은 자기 팀 명단이 바뀐 것을 알아야 한다. <b>지워진 사람의 이름은 싣지
+        // 않는다</b> — 이름을 빼 달라고 해서 지운 건이라 통지가 그 이름을 다시 적으면
+        // 지운 보람이 없다.
+        supportService.notice(team.getOwner(), notices.toOwnerMemberRemoved());
     }
 
     /**

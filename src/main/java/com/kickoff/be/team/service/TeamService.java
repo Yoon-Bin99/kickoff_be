@@ -260,7 +260,7 @@ public class TeamService {
             return;
         }
         throw new BusinessException(ErrorCode.CONTENT_MODERATED, ModerationResponse.messageFor(
-                team.getIntroductionModeration().getStatus(), false));
+                team.getIntroductionModeration(), false));
     }
 
     private void requireFoundedYearNotInFuture(Integer foundedYear) {
