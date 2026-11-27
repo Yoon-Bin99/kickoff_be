@@ -252,7 +252,7 @@ access token은 둘 다 본문으로 받는다. **갈리는 것은 refresh token
 | 값 | 설명 |
 |---|---|
 | `KAKAO_CLIENT_ID` | 카카오 **REST API 키** (JavaScript 키가 아니다) |
-| `KAKAO_CLIENT_SECRET` | 카카오 Client Secret. 콘솔에서 "사용함"이면 **필수** — 없으면 토큰 교환이 `KOE010`으로 막힌다 |
+| `KAKAO_CLIENT_SECRET` | 카카오 Client Secret. 콘솔에서 "사용함"이면 **필수** — 없으면 토큰 교환이 `KOE010`으로 막힌다. 콘솔에 Client Secret 이 **두 군데** 있다(「카카오 로그인」 쪽과 「비즈니스 인증」 쪽) — 우리가 쓰는 것은 **카카오 로그인용**이다 |
 | `NAVER_CLIENT_ID` | 네이버 애플리케이션 Client ID |
 | `NAVER_CLIENT_SECRET` | 네이버 Client Secret |
 

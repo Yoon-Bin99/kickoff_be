@@ -6,9 +6,10 @@ package com.kickoff.be.weather.service;
  * {@code sigungu} 가 비어 있으면 그 시/도의 <b>대표 지점</b>이다(시청·도청 소재지).
  * 시군구를 표에서 못 찾았을 때 대신 쓴다.
  *
- * {@code midLandRegId}·{@code midTaRegId} 는 비어 있을 수 있다(null). 공식 코드표를
- * 확인하지 못한 자리라 지어내지 않고 비워 둔 것이고, 비어 있으면 그 지역은 중기예보
- * 없이 단기예보만 나간다 — 표가 채워지면 코드 수정 없이 중기도 돈다.
+ * {@code midLandRegId}·{@code midTaRegId} 는 비어 있을 수 있다(null). 공식 표에서
+ * 그 지역의 구역을 가리킬 수 없는 자리라 지어내지 않고 비워 둔 것이다 — 지금은
+ * 경북 울릉군 한 줄뿐이다(weather-area.csv 머리말). 비어 있으면 그 지역은 중기예보
+ * 없이 단기예보만 나간다.
  */
 public record WeatherArea(
         String sido,
