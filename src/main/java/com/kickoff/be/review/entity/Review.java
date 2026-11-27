@@ -89,6 +89,11 @@ public class Review extends BaseTimeEntity {
         this.moderation = Moderation.hiddenFrom(now);
     }
 
+    /** 운영자가 등록한 신고만으로 가린다 (계약서 §7-2, v1.40.0) — 자리 표시 문구가 다르다. */
+    public void hideByOperator(OffsetDateTime now) {
+        this.moderation = Moderation.hiddenByOperatorFrom(now);
+    }
+
     /** 운영자 삭제 (계약서 §7-2). 행은 남는다 — 자리 표시가 남아야 한다. */
     public void removeByOperator() {
         this.moderation = Moderation.removed();

@@ -8,6 +8,7 @@ import com.kickoff.be.common.ErrorResponse;
 import com.kickoff.be.common.Moderation;
 import com.kickoff.be.post.entity.MatchPost;
 import com.kickoff.be.post.repository.MatchPostRepository;
+import com.kickoff.be.report.dto.AdminReportCreateRequest;
 import com.kickoff.be.report.dto.ReportCreateRequest;
 import com.kickoff.be.report.dto.ReportCreatedResponse;
 import com.kickoff.be.report.entity.Report;
@@ -90,6 +91,99 @@ public class ReportService {
         autoHideIfEnoughReporters(request.targetType(), request.targetId());
         eventPublisher.publishEvent(ReportReceivedEvent.of(report));
         return new ReportCreatedResponse(report.getId());
+    }
+
+    /**
+     * 운영자가 신고 건을 등록한다 (계약서 §7-2 — {@code POST /api/admin/reports}, v1.40.0).
+     *
+     * <b>왜 같은 표에 넣는가.</b> 앱 밖에서 받은 신고를 따로 관리하면 조치·통지·보관
+     * 기간을 한 벌 더 만들어야 하고, 두 벌은 반드시 어긋난다. 같은 행으로 만들어 두면
+     * {@code resolve} 가 그대로 돌고 게재자 통지도 그대로 간다.
+     *
+     * <b>만들기만 한다.</b> 신고한 사람 화면에서 가리는 효과도, 운영자 푸시도, 자동 임시
+     * 가림의 셈도 없다 — 앱 안에 신고자가 없고, 등록한 운영자는 그 자리에서 바로 조치할
+     * 수 있다. 앱 신고의 제한(자기 것·중복·하루 10건)도 걸지 않는다.
+     *
+     * 운영자 인증과 접속기록은 컨트롤러에서 {@code OperatorGuard} 가 본다.
+     */
+    @Transactional
+    public ReportCreatedResponse createByOperator(User operator,
+                                                  AdminReportCreateRequest request) {
+        validateOperatorShape(request);
+
+        Target target = resolveForOperator(request);
+        Report report = reportRepository.save(Report.builder()
+                // 신고자 칸은 비운다 — 앱 안에 그 사람이 없다. 통지도 가지 않는다.
+                .reportedUserId(target.reportedUserId())
+                .targetType(request.targetType())
+                .targetId(request.targetId())
+                .reason(request.reason())
+                .rightsHolder(request.rightsHolder())
+                .targetTitle(target.title())
+                .targetBody(target.body())
+                .targetRating(target.rating())
+                .source(request.source())
+                .operatorNote(request.note())
+                .intakeOperatorUserId(operator.getId())
+                .build());
+        return new ReportCreatedResponse(report.getId());
+    }
+
+    /**
+     * 운영자 등록에서 거르는 것 (계약서 §7-2).
+     *
+     * <b>{@code CHAT_MESSAGE} 를 막는 것이 핵심이다.</b> 운영자는 당사자가 동의하며 넘긴
+     * 대화만 본다 — 여기를 열면 운영자가 아무 방의 대화나 사본으로 당겨올 수 있고,
+     * 신고 화면에서 받는 전달 동의가 뜻을 잃는다.
+     */
+    private void validateOperatorShape(AdminReportCreateRequest request) {
+        if (request.source().isApp()) {
+            throw invalid("source", "앱 안의 신고 경로로는 등록할 수 없습니다.");
+        }
+        if (request.targetType() == ReportTargetType.CHAT_MESSAGE) {
+            throw invalid("targetType", "채팅 메시지는 운영자가 등록할 수 없습니다.");
+        }
+        if (!request.reason().appliesTo(request.targetType())) {
+            throw invalid("reason", "이 대상에는 선택할 수 없는 사유입니다.");
+        }
+        if (request.reason() == ReportReason.DEFAMATION && request.rightsHolder() == null) {
+            throw invalid("rightsHolder", "누구의 권리가 침해됐는지 선택해 주세요.");
+        }
+    }
+
+    /**
+     * 대상을 찾아 사본을 뜬다 — <b>자기 것인지는 보지 않는다</b>.
+     *
+     * 운영자는 이용자로서 신고하는 것이 아니다. 자기 팀의 글에 들어온 메일 신고를 등록할
+     * 수 있어야 하고, 그 건도 다른 운영자가 조치하면 된다(자기 팀 건을 자기가 제한으로
+     * 처리하는 길은 {@code resolve} 쪽이 따로 막는다).
+     */
+    private Target resolveForOperator(AdminReportCreateRequest request) {
+        return switch (request.targetType()) {
+            case POST -> {
+                MatchPost post = postRepository.findWithTeamAndOwnerById(request.targetId())
+                        .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+                yield new Target(null, post.getTeam().getOwner().getId(),
+                        post.getTitle(), post.getContent(), null, java.util.Optional.empty());
+            }
+            case REVIEW -> {
+                Review review = reviewRepository.findById(request.targetId())
+                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+                yield new Target(null, review.getReviewerTeam().getOwner().getId(),
+                        null, review.getComment(), review.getRating(),
+                        java.util.Optional.empty());
+            }
+            case TEAM -> {
+                Team team = teamRepository.findById(request.targetId())
+                        .orElseThrow(() -> new BusinessException(ErrorCode.TEAM_NOT_FOUND));
+                yield new Target(null, team.getOwner().getId(),
+                        team.getName(), team.getIntroduction(), null,
+                        java.util.Optional.empty());
+            }
+            // 위 validateOperatorShape 가 먼저 400 으로 끊는다.
+            case CHAT_MESSAGE -> throw invalid("targetType",
+                    "채팅 메시지는 운영자가 등록할 수 없습니다.");
+        };
     }
 
     // ── 요청 자체의 규칙 (계약서 §7-2)
@@ -305,6 +399,12 @@ public class ReportService {
     private long distinctReporters(List<Report> pending) {
         Set<String> keys = new HashSet<>();
         for (Report report : pending) {
+            // 운영자가 등록한 건은 셈에 넣지 않는다 (계약서 §7-2, v1.40.0). 신고자가 비어
+            // 있는 건이 한 명으로 세어지면 실제 신고자 둘에서 자동 가림이 걸린다 —
+            // 운영자는 그 자리에서 바로 조치하면 된다.
+            if (!report.getSource().isApp()) {
+                continue;
+            }
             keys.add(report.getReporterTeamId() != null
                     ? "t" + report.getReporterTeamId()
                     : "u" + report.getReporterUserId());

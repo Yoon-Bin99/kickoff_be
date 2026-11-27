@@ -49,6 +49,15 @@ public class OperatorAuditLog {
     @Column(name = "target_id")
     private Long targetId;
 
+    /**
+     * 대상이 된 팀 (v1.40.0 — 명단 한 줄 삭제).
+     *
+     * 그 조치를 가리키는 값이 (팀, 명단 줄) 한 쌍이고, 줄은 지워지면 사라져서 나중에
+     * 어느 팀의 일이었는지 되짚을 수 없다. 팀이 없는 조치에서는 null 이다.
+     */
+    @Column(name = "target_team_id")
+    private Long targetTeamId;
+
     /** 접속 IP. 프록시 뒤라면 X-Forwarded-For 의 첫 값이다. */
     @Column(length = 45)
     private String ip;
@@ -58,11 +67,12 @@ public class OperatorAuditLog {
 
     @Builder
     private OperatorAuditLog(Long operatorUserId, String action, Long targetUserId,
-                             Long targetId, String ip) {
+                             Long targetId, Long targetTeamId, String ip) {
         this.operatorUserId = operatorUserId;
         this.action = action;
         this.targetUserId = targetUserId;
         this.targetId = targetId;
+        this.targetTeamId = targetTeamId;
         this.ip = ip;
         this.createdAt = OffsetDateTime.now();
     }

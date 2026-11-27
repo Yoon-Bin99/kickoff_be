@@ -26,12 +26,13 @@ public class OperatorAuditRecorder {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Long operatorUserId, String action, Long targetUserId, Long targetId,
-                       String ip) {
+                       Long targetTeamId, String ip) {
         auditLogRepository.save(OperatorAuditLog.builder()
                 .operatorUserId(operatorUserId)
                 .action(action)
                 .targetUserId(targetUserId)
                 .targetId(targetId)
+                .targetTeamId(targetTeamId)
                 .ip(ip)
                 .build());
     }

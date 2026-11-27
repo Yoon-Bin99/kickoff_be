@@ -462,6 +462,25 @@ public class DataInitializer implements ApplicationRunner {
                 .targetBody(incheon.getIntroduction())
                 .build());
 
+        // 1-2) 운영자가 등록한 건 하나 (v1.40.0) — 신고함에서 접수 경로와 접수 메모가
+        //      보이고, 신고자 칸이 비어 있는 줄이 어떻게 그려지는지 FE 가 밟을 수 있다.
+        //      신고자가 없으므로 reporterCount 는 0 이다.
+        postRepository.findByTeamId(songpa.getId(),
+                        org.springframework.data.domain.PageRequest.of(0, 1))
+                .getContent().stream().findFirst()
+                .ifPresent(target -> reportRepository.save(Report.builder()
+                        .reportedUserId(songpa.getOwner().getId())
+                        .targetType(ReportTargetType.POST)
+                        .targetId(target.getId())
+                        .reason(ReportReason.DEFAMATION)
+                        .rightsHolder(com.kickoff.be.report.entity.RightsHolder.ME)
+                        .source(com.kickoff.be.report.entity.ReportSource.EMAIL)
+                        .operatorNote("문의 주소로 접수. 본인 확인함.")
+                        .intakeOperatorUserId(goyang.getOwner().getId())
+                        .targetTitle(target.getTitle())
+                        .targetBody(target.getContent())
+                        .build()));
+
         // 2) 임시로 가려진 리뷰 한 건 — 목록에서 자리 표시로 보이고 평점에서는 빠진다.
         reviewRepository.findAll().stream()
                 .filter(review -> review.getReviewerTeam().getId().equals(songpa.getId()))

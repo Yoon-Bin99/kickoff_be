@@ -13,6 +13,7 @@ import com.kickoff.be.report.dto.ReportSummary;
 import com.kickoff.be.report.dto.ResolveRequest;
 import com.kickoff.be.report.entity.Report;
 import com.kickoff.be.report.entity.ReportChatMessage;
+import com.kickoff.be.report.entity.ReportSource;
 import com.kickoff.be.report.entity.ReportStatus;
 import com.kickoff.be.report.entity.ReportTargetType;
 import com.kickoff.be.report.entity.ResolutionAction;
@@ -98,11 +99,14 @@ public class AdminReportService {
         // 잡히지 않아 통지가 통째로 비어 버린다 — 에러 없이 조용히 안 가는 쪽이다.
         List<Long> reporterIds = reporterIdsOf(report);
         boolean wasAutoHidden = report.isAutoHidden();
+        // 이것도 <b>닫기 전에</b> 본다 — 닫고 나면 "처리 전" 조회가 비어서 allMatch 가
+        // 참이 되고, 앱 신고가 섞인 건에까지 운영자 문구가 나간다.
+        boolean byOperatorOnly = isByOperatorOnly(report);
 
-        applyToContent(report, request.action(), now);
+        applyToContent(report, request.action(), now, byOperatorOnly);
         Integer suspendDays = suspend(report, request.suspendDays(), now);
         closeSameTarget(report, request, suspendDays, now);
-        notify(report, request, suspendDays, now, reporterIds, wasAutoHidden);
+        notify(report, request, suspendDays, now, reporterIds, wasAutoHidden, byOperatorOnly);
         return toDetail(report);
     }
 
@@ -145,23 +149,29 @@ public class AdminReportService {
 
     // ── 콘텐츠에 조치를 건다
 
-    private void applyToContent(Report report, ResolutionAction action, OffsetDateTime now) {
+    private void applyToContent(Report report, ResolutionAction action, OffsetDateTime now,
+                                boolean byOperatorOnly) {
         switch (report.getTargetType()) {
             case POST -> postRepository.findById(report.getTargetId())
-                    .ifPresent(post -> applyToPost(post, action, now));
+                    .ifPresent(post -> applyToPost(post, action, now, byOperatorOnly));
             case REVIEW -> reviewRepository.findById(report.getTargetId())
-                    .ifPresent(review -> applyToReview(review, action, now));
+                    .ifPresent(review -> applyToReview(review, action, now, byOperatorOnly));
             case TEAM -> teamRepository.findById(report.getTargetId())
-                    .ifPresent(team -> applyToTeam(team, action, now));
+                    .ifPresent(team -> applyToTeam(team, action, now, byOperatorOnly));
             case CHAT_MESSAGE -> {
                 // 대화는 건드리지 않는다 (위 validate 가 HIDE·REMOVE 를 막는다).
             }
         }
     }
 
-    private void applyToPost(MatchPost post, ResolutionAction action, OffsetDateTime now) {
+    private void applyToPost(MatchPost post, ResolutionAction action, OffsetDateTime now,
+                             boolean byOperatorOnly) {
         if (action.hidesContent()) {
-            post.hide(now);
+            if (byOperatorOnly) {
+                post.hideByOperator(now);
+            } else {
+                post.hide(now);
+            }
         } else if (action.removesContent()) {
             post.removeByOperator();
         } else {
@@ -170,9 +180,14 @@ public class AdminReportService {
         }
     }
 
-    private void applyToReview(Review review, ResolutionAction action, OffsetDateTime now) {
+    private void applyToReview(Review review, ResolutionAction action, OffsetDateTime now,
+                               boolean byOperatorOnly) {
         if (action.hidesContent()) {
-            review.hide(now);
+            if (byOperatorOnly) {
+                review.hideByOperator(now);
+            } else {
+                review.hide(now);
+            }
         } else if (action.removesContent()) {
             review.removeByOperator();
         } else {
@@ -180,9 +195,14 @@ public class AdminReportService {
         }
     }
 
-    private void applyToTeam(Team team, ResolutionAction action, OffsetDateTime now) {
+    private void applyToTeam(Team team, ResolutionAction action, OffsetDateTime now,
+                             boolean byOperatorOnly) {
         if (action.hidesContent()) {
-            team.hideIntroduction(now);
+            if (byOperatorOnly) {
+                team.hideIntroductionByOperator(now);
+            } else {
+                team.hideIntroduction(now);
+            }
         } else if (action.removesContent()) {
             team.removeIntroductionByOperator();
         } else {
@@ -224,7 +244,8 @@ public class AdminReportService {
      * 가려졌다는 통지를 받은 사람에게 끝을 알리지 않으면 영문을 모른 채 남는다.
      */
     private void notify(Report report, ResolveRequest request, Integer suspendDays,
-                        OffsetDateTime now, List<Long> reporterIds, boolean wasAutoHidden) {
+                        OffsetDateTime now, List<Long> reporterIds, boolean wasAutoHidden,
+                        boolean byOperatorOnly) {
         boolean acted = request.action() != ResolutionAction.DISMISS || suspendDays != null;
         String reporterMessage = acted
                 ? notices.toReporterActed(actionName(request.action(), suspendDays))
@@ -241,7 +262,8 @@ public class AdminReportService {
         }
         if (request.action().hidesContent()) {
             supportService.notice(reported, notices.toReportedHidden(report.getTargetType(),
-                    now.plusDays(Moderation.HIDE_DAYS), report.getReason().displayName()));
+                    now.plusDays(Moderation.HIDE_DAYS), report.getReason().displayName(),
+                    byOperatorOnly));
         } else if (request.action().removesContent()) {
             supportService.notice(reported, notices.toReportedRemoved(report.getTargetType(),
                     report.getReason().displayName()));
@@ -264,6 +286,21 @@ public class AdminReportService {
         return suspendDays == null
                 ? action.displayName()
                 : action.displayName() + " · " + ResolutionAction.SUSPEND_ONLY.displayName();
+    }
+
+    /**
+     * 함께 닫히는 처리 전 신고가 <b>운영자 등록 건뿐인지</b> (계약서 §7-2, v1.40.0).
+     *
+     * 하나라도 앱 신고나 메일 신고가 섞여 있으면 "신고가 접수되어"가 사실이다. 운영자가
+     * 직접 확인한 건만 있을 때에만 문구가 "운영 기준에 맞지 않는 것으로 확인되어"가 된다.
+     *
+     * 메일({@code EMAIL})은 신고한 사람이 있는 건이라 앱 신고와 같이 센다.
+     */
+    private boolean isByOperatorOnly(Report report) {
+        List<Report> pending = reportRepository.findPendingOf(report.getTargetType(),
+                report.getTargetId());
+        return !pending.isEmpty()
+                && pending.stream().allMatch(r -> r.getSource() == ReportSource.OPERATOR);
     }
 
     private List<Long> reporterIdsOf(Report report) {
@@ -289,6 +326,8 @@ public class AdminReportService {
                 report.isAutoHidden(),
                 hiddenUntilOf(report, now),
                 report.getCreatedAt(),
+                report.getSource(),
+                report.getOperatorNote(),
                 report.getRightsHolder(),
                 report.getDetail(),
                 partyOf(report.getReporterUserId(), report.getReporterTeamId()),
@@ -348,6 +387,11 @@ public class AdminReportService {
         Set<String> keys = new HashSet<>();
         for (Report pending : reportRepository.findPendingOf(report.getTargetType(),
                 report.getTargetId())) {
+            // 운영자가 등록한 건은 세지 않는다 (계약서 §7-2, v1.40.0) — 신고자가 없는
+            // 건이 한 명으로 세어지면 운영자가 "몇 명이 신고했나"를 잘못 읽는다.
+            if (!pending.getSource().isApp()) {
+                continue;
+            }
             keys.add(pending.getReporterTeamId() != null
                     ? "t" + pending.getReporterTeamId()
                     : "u" + pending.getReporterUserId());

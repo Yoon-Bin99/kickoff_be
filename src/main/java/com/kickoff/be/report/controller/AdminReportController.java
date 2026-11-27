@@ -3,14 +3,18 @@ package com.kickoff.be.report.controller;
 import com.kickoff.be.auth.jwt.LoginUser;
 import com.kickoff.be.common.PageResponse;
 import com.kickoff.be.operator.service.OperatorGuard;
+import com.kickoff.be.report.dto.AdminReportCreateRequest;
+import com.kickoff.be.report.dto.ReportCreatedResponse;
 import com.kickoff.be.report.dto.ReportDetail;
 import com.kickoff.be.report.dto.ReportSummary;
 import com.kickoff.be.report.dto.ResolveRequest;
 import com.kickoff.be.report.entity.ReportStatus;
 import com.kickoff.be.report.service.AdminReportService;
+import com.kickoff.be.report.service.ReportService;
 import com.kickoff.be.user.entity.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +36,30 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminReportController {
 
     private final AdminReportService adminReportService;
+    private final ReportService reportService;
     private final OperatorGuard operatorGuard;
+
+    /**
+     * 운영자가 신고 건을 등록한다 (계약서 §7-2, v1.40.0).
+     *
+     * <b>만드는 일은 {@link ReportService} 가 한다.</b> 앱 신고를 만드는 코드와 나란히
+     * 두려는 것이다 — 두 경로가 같은 표에 같은 모양으로 들어가야 하고, 떨어뜨려 놓으면
+     * 한쪽만 고쳐지는 날이 온다.
+     *
+     * <b>여기만 {@code require} 를 쓰지 않는다.</b> 접속기록에 적어야 하는 것은 만들어진
+     * 신고 id 인데, 그 값은 등록이 끝난 뒤에야 있다. 그래서 검사 둘을 먼저 부르고 기록은
+     * 등록 뒤에 한 줄 남긴다 — {@code require} 를 쓰면 기록이 두 줄이 된다.
+     */
+    @PostMapping("/api/admin/reports")
+    public ResponseEntity<ReportCreatedResponse> register(
+            @LoginUser User user,
+            @Valid @RequestBody AdminReportCreateRequest request) {
+        operatorGuard.requireOperatorAccount(user);
+        operatorGuard.requireSession(user);
+        ReportCreatedResponse created = reportService.createByOperator(user, request);
+        operatorGuard.record(user, "신고 등록", null, created.id());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
 
     @GetMapping("/api/admin/reports")
     public ResponseEntity<PageResponse<ReportSummary>> list(

@@ -83,6 +83,34 @@ public class Report extends BaseTimeEntity {
     @Column(length = 500)
     private String detail;
 
+    /**
+     * 들어온 경로 (계약서 §7-2, v1.40.0). 앱 안의 신고는 {@code APP}.
+     *
+     * 기존 행은 마이그레이션이 {@code APP} 으로 채웠다 — 비워 두면 "앱 신고"와 "옛
+     * 데이터"가 한 모양이 되어 셈에서 어느 쪽인지 알 수 없다.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ReportSource source;
+
+    /**
+     * 운영자가 등록할 때 적은 접수 메모 (계약서 §7-2, v1.40.0). 앱 신고는 null.
+     *
+     * <b>어떤 통지에도 싣지 않는다.</b> 조치 메모({@link #resolutionNote})와 따로 두는
+     * 이유는 하나다 — 한 칸에 담으면 조치할 때 접수 메모가 덮인다.
+     */
+    @Column(name = "operator_note", length = 500)
+    private String operatorNote;
+
+    /**
+     * 등록한 운영자 (계약서 §7-2, v1.40.0). 앱 신고는 null.
+     *
+     * 접속기록에도 남지만 여기 한 번 더 두는 이유는, 접속기록에 조회 API 가 없어서
+     * 신고함 화면만으로는 누가 올린 건인지 알 수 없기 때문이다.
+     */
+    @Column(name = "intake_operator_user_id")
+    private Long intakeOperatorUserId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ReportStatus status;
@@ -124,7 +152,13 @@ public class Report extends BaseTimeEntity {
     private Report(Long reporterUserId, Long reporterTeamId, Long reportedUserId,
                    ReportTargetType targetType, Long targetId, Long requestId,
                    ReportReason reason, RightsHolder rightsHolder, String detail,
-                   String targetTitle, String targetBody, Integer targetRating) {
+                   String targetTitle, String targetBody, Integer targetRating,
+                   ReportSource source, String operatorNote, Long intakeOperatorUserId) {
+        // 경로를 주지 않으면 앱 신고다. 지어진 지 오래된 호출자(시드 등)가 빠뜨렸을 때
+        // 데이터가 아니라 기동이 깨지게 두는 것보다, 가장 많은 쪽으로 놓는 편이 낫다.
+        this.source = source == null ? ReportSource.APP : source;
+        this.operatorNote = operatorNote;
+        this.intakeOperatorUserId = intakeOperatorUserId;
         this.reporterUserId = reporterUserId;
         this.reporterTeamId = reporterTeamId;
         this.reportedUserId = reportedUserId;

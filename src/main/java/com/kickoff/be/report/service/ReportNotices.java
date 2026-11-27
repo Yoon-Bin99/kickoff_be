@@ -35,8 +35,9 @@ public class ReportNotices {
         // 기동에서 멈추는 쪽을 택한다. 문구가 비면 통지가 빈 메시지로 나가는데, 그건
         // 에러 없이 "통지했다"로 기록되고 나중에 통지 의무를 못 지킨 것이 된다.
         for (String key : new String[]{"reporter.acted", "reporter.dismissed",
-                "reported.hidden", "reported.auto-hidden", "reported.removed",
-                "reported.suspended", "reported.restored"}) {
+                "reported.hidden", "reported.hidden.operator", "reported.auto-hidden",
+                "reported.removed", "reported.suspended", "reported.restored",
+                "member.removed-by-operator"}) {
             if (messages.getProperty(key) == null || messages.getProperty(key).isBlank()) {
                 throw new IllegalStateException(RESOURCE + " 에 " + key + " 문구가 없습니다.");
             }
@@ -53,10 +54,30 @@ public class ReportNotices {
         return format("reporter.dismissed");
     }
 
-    /** 게재자에게 — 운영자의 임시 가림. */
+    /**
+     * 게재자에게 — 운영자의 임시 가림.
+     *
+     * <b>신고를 말할 수 있는 건과 그럴 수 없는 건이 갈린다</b> (v1.40.0). 함께 닫히는
+     * 처리 전 신고가 운영자 등록 건뿐이면 앱 안에 신고한 사람이 없다 — 그런 건에
+     * "신고가 접수되어"라고 쓰면 사실과 다르다.
+     *
+     * @param byOperatorOnly 함께 닫히는 처리 전 신고가 모두 {@code OPERATOR} 경로인지
+     */
     public String toReportedHidden(ReportTargetType targetType, OffsetDateTime until,
-                                   String reasonName) {
-        return format("reported.hidden", subject(targetType), DATE.format(until), reasonName);
+                                   String reasonName, boolean byOperatorOnly) {
+        String key = byOperatorOnly ? "reported.hidden.operator" : "reported.hidden";
+        return format(key, subject(targetType), DATE.format(until), reasonName);
+    }
+
+    /**
+     * 감독에게 — 운영자가 명단의 한 줄을 지웠다 (계약서 §7-2, v1.40.0).
+     *
+     * <b>지워진 사람의 이름은 싣지 않는다.</b> 그 사람이 "내 이름을 빼 달라"고 해서
+     * 지운 것인데, 통지가 다시 그 이름을 적으면 지운 보람이 없다. 감독은 명단을 보면
+     * 어느 줄이 없어졌는지 알 수 있다.
+     */
+    public String toOwnerMemberRemoved() {
+        return format("member.removed-by-operator");
     }
 
     /**

@@ -42,9 +42,20 @@ public class OperatorGuard {
      * @param targetId     대상 식별값 (신고 id 등)
      */
     public void require(User user, String action, Long targetUserId, Long targetId) {
+        requireForTeam(user, action, targetUserId, targetId, null);
+    }
+
+    /**
+     * 팀이 함께 기록돼야 하는 조치용 (계약서 §7-2, v1.40.0 — 명단 한 줄 삭제).
+     *
+     * 그 조치를 가리키는 값이 (팀, 명단 줄) 한 쌍이다. 줄은 지워지면 사라지므로, 팀을
+     * 함께 적어 두지 않으면 나중에 어느 팀의 일이었는지 되짚을 수 없다.
+     */
+    public void requireForTeam(User user, String action, Long targetUserId, Long targetId,
+                               Long targetTeamId) {
         requireOperatorAccount(user);
         requireSession(user);
-        record(user, action, targetUserId, targetId);
+        record(user, action, targetUserId, targetId, targetTeamId);
     }
 
     /**
@@ -85,8 +96,13 @@ public class OperatorGuard {
      * 타지 않아 트랜잭션 설정이 통째로 무시되기 때문이다(그 클래스 주석 참고).
      */
     public void record(User user, String action, Long targetUserId, Long targetId) {
+        record(user, action, targetUserId, targetId, null);
+    }
+
+    public void record(User user, String action, Long targetUserId, Long targetId,
+                       Long targetTeamId) {
         auditRecorder.record(user == null ? null : user.getId(), action, targetUserId,
-                targetId, currentIp());
+                targetId, targetTeamId, currentIp());
     }
 
     private String currentIp() {

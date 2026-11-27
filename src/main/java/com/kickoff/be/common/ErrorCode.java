@@ -42,6 +42,14 @@ public enum ErrorCode {
     /** 팀원 명단은 30명까지 (계약서 §4-1, v1.8.0). */
     TEAM_MEMBER_LIMIT(HttpStatus.BAD_REQUEST, "팀원은 30명을 넘을 수 없습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 팀원입니다."),
+    /**
+     * 운영자가 지우려는 명단 한 줄이 가입한 계정과 이어져 있다
+     * (계약서 §7-2 운영자 API, v1.40.0).
+     *
+     * 그 사람은 스스로 팀에서 나가거나 탈퇴할 수 있다 — 운영자가 대신 지울 일이 아니다.
+     * 운영자 수단은 <b>가입한 적 없는 사람의 이름</b>을 위한 것이다.
+     */
+    MEMBER_HAS_ACCOUNT(HttpStatus.CONFLICT, "가입한 계정과 이어진 명단은 지울 수 없습니다."),
     RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 경기 기록입니다."),
     /**
      * 스쿼드 메이커 (계약서 §4-4, v1.28.0).
