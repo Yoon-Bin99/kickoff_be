@@ -41,6 +41,9 @@ oauth:
     # 카카오 REST API 키. JavaScript 키가 아니다.
     client-id: PASTE_KAKAO_REST_API_KEY
     # 콘솔에서 Client Secret 이 "사용함"이면 필수 — 없으면 토큰 교환이 KOE010 으로 막힌다.
+    # ⚠️ 콘솔에 Client Secret 이 두 군데 있다 — 「카카오 로그인」 쪽과 「비즈니스 인증」 쪽.
+    #    우리가 쓰는 것은 「카카오 로그인」 쪽이다. 다른 쪽을 넣으면 토큰 교환만 막히고
+    #    기동은 멀쩡해서 눈치채기 어렵다.
     client-secret: PASTE_KAKAO_CLIENT_SECRET
   naver:
     client-id: PASTE_NAVER_CLIENT_ID
