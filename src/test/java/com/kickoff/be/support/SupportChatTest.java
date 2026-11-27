@@ -91,6 +91,11 @@ class SupportChatTest extends IntegrationTestSupport {
         assertThat(prompt).contains("킥오프", "11대11");
         // 하드 제약이 빠지면 AI 가 환불·제재를 약속할 수 있다 (계약서 §7-1)
         assertThat(prompt).contains("환불");
+        // 정식 이름과 줄임을 함께 알려 준다 (2026-11-27 이름 확정). 이름에 "리그"가
+        // 들어가 리그전을 묻는 사람이 생기므로 그 답도 프롬프트에 둔다 — 지식에만 두면
+        // "지식에 없는 것은 지어내지 말라"는 제약에 걸려 운영자 연결로 넘어간다.
+        assertThat(prompt).contains(com.kickoff.be.common.ServiceName.FULL);
+        assertThat(prompt).contains("순위표");
     }
 
     @Test

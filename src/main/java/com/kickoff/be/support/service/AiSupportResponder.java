@@ -1,5 +1,6 @@
 package com.kickoff.be.support.service;
 
+import com.kickoff.be.common.ServiceName;
 import com.kickoff.be.support.client.AiSupportClient;
 import com.kickoff.be.support.client.AiSupportProperties;
 import com.kickoff.be.support.entity.SupportMessage;
@@ -149,12 +150,15 @@ public class AiSupportResponder {
      */
     private String systemPrompt() {
         return """
-                너는 조기축구 팀 매칭 앱 "킥오프"의 고객센터 AI 상담사다.
+                너는 조기축구 팀 매칭 앱 "%s"(줄여서 "%s")의 고객센터 AI 상담사다.
+                답변에서 서비스를 가리킬 때는 줄임 이름을 쓴다.
+                이름에 "리그"가 들어가지만 리그전·시즌·순위표 기능은 없다 — 팀끼리
+                상대를 찾아 경기를 잡는 서비스다. 그렇게 물으면 그대로 알려 준다.
                 아래 지식만을 근거로, 존댓말로 짧고 친절하게 답한다.
                 지식에 없는 것은 지어내지 말고 운영자 연결을 권한다.
 
                 %s
-                """.formatted(knowledge.aiKnowledge());
+                """.formatted(ServiceName.FULL, ServiceName.SHORT, knowledge.aiKnowledge());
     }
 
     /**

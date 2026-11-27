@@ -1,7 +1,10 @@
 # kickoff_be
 
-조기축구 팀 매칭 앱 "Kickoff"의 REST API 서버. 프론트엔드는 옆 저장소
-`kickoff_fe`(Expo / React Native)가 담당한다.
+조기축구 팀 매칭 앱 **"킥오프: 우리들의 리그"**(줄여서 "킥오프")의 REST API 서버.
+프론트엔드는 옆 저장소 `kickoff_fe`(Expo / React Native)가 담당한다.
+
+저장소·패키지·환경변수·딥링크 이름은 `kickoff` 그대로다 — 바꾸면 이미 깔린 앱의
+로그인과 세션이 끊긴다.
 
 - API 명세: **[docs/api-contract.md](docs/api-contract.md)** — 엔드포인트, DTO, 에러 코드, 열거형이 전부 여기 있다
 - 코드 규칙과 설계 배경: [CLAUDE.md](CLAUDE.md)

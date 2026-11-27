@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kickoff.be.common.ServiceName;
 import com.kickoff.be.legal.service.MarkdownToHtml;
 import com.kickoff.be.support.IntegrationTestSupport;
 import java.io.IOException;
@@ -31,6 +32,25 @@ import org.springframework.core.io.ClassPathResource;
  * 그 설정이 사라지면 로컬에서는 멀쩡하고 배포에서만 500 이 난다.
  */
 class LegalDocumentTest extends IntegrationTestSupport {
+
+    /**
+     * 페이지의 {@code <title>} 은 <b>정식 이름</b>이다 (법무 표기 원칙, 2026-11-27).
+     *
+     * 제목은 "누가 만든 문서인가"를 밝히는 자리라 줄임을 쓰지 않는다. 쌍점 뒤 한 칸까지
+     * 꼴이 정해져 있어 글자 단위로 본다 — 이름은 상수 한 곳에서 온다.
+     */
+    @Test
+    @DisplayName("탭 제목에 정식 이름이 들어간다")
+    void titleCarriesTheFullName() throws Exception {
+        mockMvc.perform(get("/terms"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "<title>" + ServiceName.FULL + " 이용약관</title>")));
+        mockMvc.perform(get("/privacy"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "<title>" + ServiceName.FULL + " 개인정보처리방침</title>")));
+    }
 
     // ── 서빙
 
