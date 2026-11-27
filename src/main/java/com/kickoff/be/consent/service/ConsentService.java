@@ -93,7 +93,7 @@ public class ConsentService {
      */
     @Transactional
     public void recordSignupConsents(User user) {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = agreedNow();
         ConsentType.SIGNUP_ITEMS.forEach(type -> record(user, type, now));
     }
 
@@ -104,7 +104,7 @@ public class ConsentService {
      */
     @Transactional
     public void recordContactSharing(User user) {
-        record(user, ConsentType.CONTACT_SHARING, OffsetDateTime.now());
+        record(user, ConsentType.CONTACT_SHARING, agreedNow());
     }
 
     /**
@@ -142,12 +142,21 @@ public class ConsentService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, missing);
         }
 
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = agreedNow();
         for (ConsentType type : ConsentType.values()) {
             if (Boolean.TRUE.equals(request.valueOf(type))) {
                 record(user, type, now);
             }
         }
+    }
+
+    /**
+     * 동의 시각. <b>밀리초까지만 남긴다</b> — 이 값이 그대로 응답의
+     * {@code termsAgreedAt} 으로 나가고, 윈도우는 100ns 정밀도라 자르지 않으면
+     * 소수점이 6~7자리가 되어 다른 시각 필드와 모양이 달라진다.
+     */
+    private static OffsetDateTime agreedNow() {
+        return OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
     }
 
     private void record(User user, ConsentType type, OffsetDateTime now) {
