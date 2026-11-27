@@ -1,6 +1,7 @@
 package com.kickoff.be.passwordreset.service;
 
 import com.kickoff.be.common.LogMask;
+import com.kickoff.be.common.ServiceContact;
 import com.kickoff.be.email.client.EmailClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +49,14 @@ public class PasswordResetMailSender {
         }
     }
 
+    /**
+     * 본문 (계약서 §3-3 — 「코드와 유효시간 안내」).
+     *
+     * <b>끝에 발신 전용 안내를 붙인다.</b> 보내는 주소({@code EMAIL_FROM})는 받지 않는
+     * 주소라, 이 줄이 없으면 답장이 아무도 보지 않는 곳으로 가 그대로 사라진다. 그래서
+     * 받는 주소를 함께 적는다 — 답장 주소 헤더는 지금 어댑터가 보내지 않으므로 본문이
+     * 유일한 안내다.
+     */
     private String body(String code) {
         return """
                 킥오프 비밀번호 재설정 인증번호입니다.
@@ -59,6 +68,8 @@ public class PasswordResetMailSender {
 
                 본인이 요청하지 않았다면 이 메일은 무시하셔도 됩니다.
                 비밀번호는 그대로 유지됩니다.
-                """.formatted(code);
+
+                이 메일은 발신 전용입니다. 문의는 앱 고객센터 또는 %s로 보내 주세요.
+                """.formatted(code, ServiceContact.SUPPORT_EMAIL);
     }
 }

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kickoff.be.common.ServiceContact;
 import com.kickoff.be.support.IntegrationTestSupport;
 import com.kickoff.be.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,6 +131,26 @@ class PasswordResetTest extends IntegrationTestSupport {
         assertThat(emailClient.last().to()).isEqualTo(KNOWN);
         assertThat(emailClient.last().subject()).isEqualTo("[킥오프] 비밀번호 재설정 인증번호");
         assertThat(emailClient.lastCode()).hasSize(6).containsOnlyDigits();
+    }
+
+    /**
+     * 보내는 주소({@code EMAIL_FROM})는 받지 않는 주소다. 본문이 회신할 곳을 알려 주지
+     * 않으면 답장이 아무도 보지 않는 곳으로 가 그대로 사라진다 — 답장 주소 헤더는 지금
+     * 어댑터가 보내지 않으므로 이 한 줄이 유일한 안내다.
+     *
+     * 주소는 상수에서 가져와 비교한다. 문자열을 여기 또 적으면, 주소가 바뀔 때 테스트가
+     * 통과하는데 메일만 옛 주소로 나가는 짝이 생긴다.
+     */
+    @Test
+    @DisplayName("본문 끝에 발신 전용 안내와 문의 주소가 실린다")
+    void bodyCarriesTheSenderOnlyNotice() throws Exception {
+        request(KNOWN).andExpect(status().isNoContent());
+
+        assertThat(emailClient.last().body())
+                // 안내를 붙인다고 머리가 바뀌면 안 된다 — 코드가 먼저 보여야 한다.
+                .startsWith("킥오프 비밀번호 재설정 인증번호입니다.")
+                .contains("이 메일은 발신 전용입니다.")
+                .contains("앱 고객센터 또는 " + ServiceContact.SUPPORT_EMAIL + "로 보내 주세요.");
     }
 
     @Test
