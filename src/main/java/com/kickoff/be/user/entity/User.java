@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -106,7 +107,10 @@ public class User extends BaseTimeEntity {
      * 시각까지 늦게 풀리고, 안 도는 날이 있다. 판정은 읽을 때 한다.
      */
     public void suspendUntil(OffsetDateTime until) {
-        this.suspendedUntil = until;
+        // 밀리초까지만 남긴다. 윈도우는 100ns 정밀도라 그대로 두면 응답의 소수점이
+        // 6~7자리가 되어 다른 시각 필드와 모양이 달라진다 (Moderation·ErrorResponse 와
+        // 같은 이유). 통지 문구의 날짜도 이 값에서 뽑으므로 한곳에서 자른다.
+        this.suspendedUntil = until.truncatedTo(ChronoUnit.MILLIS);
     }
 
     /** 운영자가 제한을 푼다 (계약서 §7-2 — DELETE /api/admin/users/{id}/suspension). */
