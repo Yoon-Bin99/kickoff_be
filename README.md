@@ -695,7 +695,7 @@ openssl rand -base64 32
 | `SMTP_HOST` / `SMTP_USERNAME` / `SMTP_PASSWORD` | | Brevo 키가 없을 때의 경로. **셋이 다 있어야** SMTP 어댑터가 뜬다. 하나라도 비면(그리고 Brevo도 없으면) 어댑터 자체가 등록되지 않고 메일 내용이 로그로만 나간다 |
 | `SMTP_PORT` | | 587. 어댑터 등록 조건에는 들어가지 않는다 |
 | `EMAIL_ENABLED` | | `false`. 꺼져 있으면 실제로 보내지 않는다 |
-| `EMAIL_FROM` | | 발신 주소. 비우면 SMTP 계정을 쓴다. **Brevo는 콘솔에서 인증한 주소만 발신을 허용**하므로, Brevo로 보낼 때는 이 값이 그 주소여야 한다 |
+| `EMAIL_FROM` | | 발신 주소. 비우면 SMTP 계정을 쓴다. **Brevo는 콘솔에서 인증한 주소만 발신을 허용**하므로, Brevo로 보낼 때는 이 값이 그 주소여야 한다. 운영 값은 `noreply@kickoffleague.co.kr` — **받지 않는 주소**다(메일 본문이 문의를 고객센터와 `support@` 쪽으로 돌린다). **Brevo에서 발신 도메인을 먼저 인증해야 나간다** — 인증 전에는 발송이 400으로 실패하고, §3-3이 항상 204라 그 실패가 사용자에게는 보이지 않는다(서버 로그에만 남는다) |
 | `ANTHROPIC_API_KEY` | | AI 상담 어댑터 미등록 → FAQ·운영자 연결만 동작 |
 | `AI_SUPPORT_ENABLED` | | `false`. **키가 있어도 이 스위치를 켜기 전에는 호출하지 않는다** — 크레딧이 소모되는 자리다 |
 | `AI_SUPPORT_MODEL` | | 기본 모델값이 `application.yaml`에 있다 |
