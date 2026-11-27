@@ -1,7 +1,16 @@
-# Kickoff API 계약 v1 (현재 v1.39.0)
+# Kickoff API 계약 v1 (현재 v1.40.0)
 
 조기축구 팀 매칭 앱. 이 문서가 FE/BE/채팅 서버 사이의 **단일 진실 공급원**이다.
 변경이 필요하면 임의로 고치지 말고 supervisor에게 보고할 것.
+
+> v1.40.0 (2026-11-27): **운영자가 앱 밖에서 받은 신고를 등록하고, 명단의 한 줄을 지울 수 있다 (§7-2, YOON 결정 — 법무 지적)**.
+> 지금까지 가림·삭제·이용 제한은 앱 안의 신고(`POST /api/reports`, 로그인한 본인)에만 매달려 있어, 이용자가 아닌 사람이 문의 주소로
+> 보낸 권리침해 신고나 운영자가 직접 확인한 위반에는 조치할 길이 없었다(정보통신망법 제44조의2). ① `POST /api/admin/reports` —
+> 운영자가 신고 건을 만든다(`source`: `EMAIL` | `OPERATOR`). 그 뒤의 조치·통지·보관·접속기록은 기존 신고와 같다. 채팅 메시지는
+> 대상이 아니다. 자동 임시 가림(신고자 3명)의 셈에 넣지 않는다. ② `ReportSummary`·`ReportDetail`에 `source`, `ReportDetail`에
+> `operatorNote`. enum `ReportSource`. ③ `OPERATOR`로만 걸린 건의 임시 가림 통지는 "신고가 접수되어" 대신 "운영 기준에 맞지 않는
+> 것으로 확인되어". ④ `DELETE /api/admin/teams/{teamId}/members/{memberId}` — 계정과 이어지지 않은 명단 한 줄(가입한 적 없는
+> 사람의 이름)을 운영자가 지운다. 에러 `MEMBER_HAS_ACCOUNT`(409). ⑤ FE 운영자 화면에 "신고 등록"과 명단 한 줄 삭제.
 
 > v1.39.0 (2026-11-17): **이용 제한 중에도 이미 잡힌 경기는 보고 취소할 수 있다 (§7-2, YOON 결정 — 법무 지적)**. 지금까지는 제한된
 > 계정이 고객센터·로그아웃·탈퇴만 할 수 있어, 예정된 경기를 취소하지도 상대와 연락하지도 못했다 — 그 피해(노쇼)를 상대 팀이 본다.
@@ -500,6 +509,7 @@
 | `REPORT_RATE_LIMITED` | 429 | 신고가 지난 24시간에 10건을 넘음 (v1.35.0) |
 | `OPERATOR_NOT_SUSPENDABLE` | 409 | 운영자 계정에 이용 제한을 걸려 함 (v1.37.3) |
 | `REPORT_NOT_FOUND` | 404 | (v1.35.0, 운영자 API) |
+| `MEMBER_HAS_ACCOUNT` | 409 | 운영자가 지우려는 명단 한 줄이 가입한 계정과 이어져 있음 (v1.40.0, §7-2 운영자 API) |
 | `OPERATOR_SESSION_REQUIRED` | 401 | 운영자 API를 운영자 세션 없이(또는 만료된 세션으로) 호출 (v1.35.1, §7-2 「운영자 인증」). FE는 OTP 입력으로 보낸다 |
 | `OPERATOR_OTP_INVALID` | 401 | OTP가 틀림 (v1.35.1) |
 | `OPERATOR_OTP_LOCKED` | 429 | OTP를 연속 5번 틀려 15분 잠김 (v1.35.1) |
@@ -578,6 +588,7 @@ AuthProvider  KAKAO | NAVER | GOOGLE | APPLE
   `FALSE_INFO`(허위 정보·사칭) | `FRAUD`(사기·금전 피해) | `NO_SHOW`(경기 불참·약속 불이행) | `SPAM`(스팸·광고·부적절한 내용)
 - `ModerationStatus`: `HIDDEN`(임시 가림 — 기한이 있다) | `REMOVED`(운영자 삭제)
 - `ReportStatus`: `OPEN` | `TEMP_HIDDEN`(임시 가림 중 — 최종 결정 대기) | `CLOSED`
+- `ReportSource` (v1.40.0): `APP`(앱 안의 신고 — `POST /api/reports`) | `EMAIL`(이용자가 아닌 사람 등이 문의 주소로 보낸 신고를 운영자가 등록) | `OPERATOR`(운영자가 직접 확인했거나 작성자 본인이 요청한 것을 운영자가 등록)
 
 **v1.36.0 추가 (§8-3)**
 
@@ -2278,7 +2289,8 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
 2. **자동 임시 가림** (`POST`·`REVIEW`): 처리 전 신고가 **서로 다른 신고자 3명** 이상 쌓이면 운영자 확인 전까지 모두에게 가린다
    (최대 30일, 아래 「가려진 콘텐츠」). 같은 팀에 속한 계정들(감독·관리자·팀원)의 신고는 1명으로 센다(여러 팀에 속한 계정은
    소유한 팀, 없으면 가장 먼저 들어간 팀 하나로 센다 — v1.35.4). 게재자에게 통지한다. `TEAM`·`CHAT_MESSAGE`는
-   자동으로 가리지 않는다.
+   자동으로 가리지 않는다. **운영자가 등록한 신고(`source`가 `APP`이 아닌 것 — 아래 「운영자 API」)는 이 셈에 넣지 않는다**(v1.40.0 —
+   운영자는 바로 조치하면 된다. 신고자가 비어 있는 건이 한 명으로 세어져 실제 신고자 2명에서 가림이 걸리는 일이 없어야 한다).
 3. 운영자에게 푸시: `REPORT_RECEIVED` — "신고 접수" / "{사유 표시명} · {대상 종류}", data `{ "type": "REPORT", "reportId": 31 }`.
 
 ### 가려진 콘텐츠
@@ -2370,10 +2382,11 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
   ```json
   { "id": 31, "targetType": "REVIEW", "targetId": 3, "reason": "DEFAMATION", "status": "OPEN",
     "reporterCount": 1, "autoHidden": false, "hiddenUntil": null,
-    "createdAt": "2026-11-16T10:00:00+09:00" }
+    "createdAt": "2026-11-16T10:00:00+09:00", "source": "APP" }
   ```
 
-  `reporterCount`: 같은 대상에 걸린 처리 전 신고의 서로 다른 신고자 수. `hiddenUntil`(v1.35.2): 대상이 지금 임시 가림 중이면
+  `reporterCount`: 같은 대상에 걸린 처리 전 신고의 서로 다른 신고자 수(운영자가 등록한 건은 세지 않는다 — 그런 건만 있으면 0).
+  `source`(v1.40.0): `ReportSource`. 앱 안의 신고는 `APP`. `hiddenUntil`(v1.35.2): 대상이 지금 임시 가림 중이면
   그 기한(자동 가림 포함), 아니면 `null` — FE는 기한이 7일 안으로 남은 건을 눈에 띄게 표시한다.
 - `GET /api/admin/reports/{id}` → `ReportDetail` — `ReportSummary` + `rightsHolder`, `detail`, `reporter`·`reported`
   (`{ userId, nickname, teamId, teamName }` — 탈퇴했으면 `null`), `target`(신고 시점의 사본: 글은 제목·내용, 리뷰는 별점·내용,
@@ -2385,7 +2398,7 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
   ```json
   { "id": 31, "targetType": "POST", "targetId": 12, "reason": "SPAM", "status": "TEMP_HIDDEN",
     "reporterCount": 3, "autoHidden": true, "hiddenUntil": "2026-12-16T10:00:00+09:00",
-    "createdAt": "2026-11-16T10:00:00+09:00",
+    "createdAt": "2026-11-16T10:00:00+09:00", "source": "APP", "operatorNote": null,
     "rightsHolder": null, "detail": "광고 글로 보입니다.",
     "reporter": { "userId": 1, "nickname": "김주장", "teamId": 1, "teamName": "FC 새벽" },
     "reported": { "userId": 2, "nickname": "이감독", "teamId": 2, "teamName": "마포 유나이티드" },
@@ -2404,7 +2417,8 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
   | `CHAT_MESSAGE` | `reportedMessageId`, `messages` — 원소는 **`id`·`type`·`senderTeamId`·`content`·`createdAt` 다섯 필드만**(§6-1 `ChatMessage`에서 `requestId`를 뺀 것 — 어느 방인지는 신고가 안다, v1.37.3), 시간 오름차순 |
 
   `reporter`·`reported`의 `teamId`·`teamName`은 팀이 없으면 `null`. `resolution.suspendDays`는 그 조치에 이용 제한이 붙었으면 그
-  날수, 아니면 `null`. 시각은 다른 응답과 같이 밀리초까지만 적는다.
+  날수, 아니면 `null`. 시각은 다른 응답과 같이 밀리초까지만 적는다. `operatorNote`(v1.40.0): 운영자가 등록한 건의 접수 메모,
+  앱 안의 신고는 `null`. 운영자가 등록한 건은 `reporter`와 `detail`이 `null`이다.
 - `POST /api/admin/reports/{id}/resolve` → 200 `ReportDetail`
 
   ```json
@@ -2432,6 +2446,43 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
     보낸다. 내용은 대상, 조치 종류, 사유 범주, 조치 일시, 임시 가림이면 기한, 이의 제기 방법과 기한(임시 가림은 그 기간 안,
     삭제·이용 제한은 14일). **신고자가 누구인지는 어느 통지에도 싣지 않는다.** `DISMISS`는 신고자에게만 알린다(자동으로 가려졌다가
     복원되는 경우에는 게재자에게도 복원을 알린다). 자동 임시 가림이 걸릴 때도 게재자에게 같은 양식으로 알린다.
+- `POST /api/admin/reports` (v1.40.0) — **운영자가 신고 건을 등록한다.** 앱 밖에서 받은 신고(문의 주소로 온 메일)와 운영자가 직접
+  확인한 위반·작성자 본인의 삭제 요청을 앱 안의 신고와 같은 표에 올려, 같은 조치 경로(`resolve`)를 타게 한다. 201 → `{ "id": 32 }`.
+
+  ```json
+  { "source": "EMAIL", "targetType": "POST", "targetId": 12, "reason": "DEFAMATION",
+    "rightsHolder": "ME", "note": "2026-11-27 메일 접수. 본인 확인함." }
+  ```
+
+  - `source` 필수: `EMAIL` | `OPERATOR`. `APP`은 400 `VALIDATION_FAILED`.
+  - `targetType` 필수: `POST` | `REVIEW` | `TEAM`. **`CHAT_MESSAGE`는 400 `VALIDATION_FAILED`** — 운영자는 당사자가 동의하며 넘긴 대화만
+    본다(채팅 메시지 신고는 방의 당사자가 앱에서 한다). `targetId` 필수. 없는 대상은 `POST /api/reports`와 같은 404.
+  - `reason` 필수. 대상별로 고를 수 있는 사유는 `POST /api/reports`의 표와 같다. `rightsHolder`는 `DEFAMATION`일 때만 필수 —
+    `"ME" | "MY_TEAM" | "OTHER"`는 **신고한 사람(메일을 보낸 사람) 기준**이다. `OPERATOR`에서 작성자 본인의 요청이면 `ME`.
+  - `note` optional 최대 500자 — 접수 메모(언제·어떤 경로로 받았는지). `ReportDetail.operatorNote`로만 나가고 **어떤 통지에도 싣지
+    않는다.** 조치 메모(`resolve`의 `note`)와 따로 둔다. **신고한 사람의 이름·메일 주소는 적지 않는다**(자유 입력이라 서버가 막지는
+    못한다 — FE가 입력 칸 아래에 안내한다).
+  - 앱 안 신고의 제한은 걸지 않는다: 자기 것 신고 금지, 같은 대상 중복 409, 하루 10건 429는 적용하지 않는다.
+  - 등록된 건은 `status: "OPEN"`으로 신고함에 나온다. `reporter`·`detail`은 `null`, `target`은 등록 시점의 사본. 신고한 사람 화면에서
+    가리는 효과와 운영자 푸시(`REPORT_RECEIVED`)는 없다. 자동 임시 가림의 셈에 넣지 않는다(위 「신고의 즉시 효과」).
+  - 조치는 `POST /api/admin/reports/{id}/resolve` 그대로다. 게재자(신고된 쪽) 통지·이의 제기·보관 기간도 같다. 앱 안에 신고자가
+    없으므로 신고자 통지는 가지 않는다 — **`EMAIL` 건의 결과는 운영자가 메일로 알린다**(서버가 보내지 않는다. 절차는 법무 초안
+    `consent-and-report-copy.md` 8절).
+  - **임시 가림 통지의 문구**: 함께 닫히는 처리 전 신고 가운데 `APP`이나 `EMAIL`이 하나라도 있으면 기존 문구("…**신고가 접수되어**
+    임시로 가려졌습니다…"). **`OPERATOR`뿐이면** "회원님의 {대상}이 **운영 기준에 맞지 않는 것으로 확인되어** 임시로
+    가려졌습니다({기한일}까지, 최대 30일)." 삭제·이용 제한 통지는 신고를 말하지 않으므로 그대로다. 가려진 자리의 표시 문구
+    ("신고로 임시로 가려진 게시물입니다.")도 `OPERATOR`뿐이면 "운영 기준에 따라 임시로 가려진 게시물입니다."(리뷰는 "…가려진 리뷰입니다.").
+  - 운영자 세션(`X-Operator-Token`)이 필요하고, 등록은 접속기록에 남는다(누가·언제·어느 대상·만들어진 신고 id).
+- `DELETE /api/admin/teams/{teamId}/members/{memberId}` (v1.40.0) → 204 — **운영자가 팀원 명단(§4-1)의 한 줄을 지운다.** 가입한 적
+  없는 사람이 자기 이름을 지워 달라고 했는데 감독이 응하지 않을 때 쓴다. 신고 건을 만들지 않는다(가림 상태가 없는 대상이고,
+  성격이 신고가 아니라 삭제 요구다).
+  - **계정과 이어지지 않은 줄(`TeamMember.userId`가 `null`)만** 지운다. 이어진 줄이면 409 `MEMBER_HAS_ACCOUNT` — 그 사람은 스스로
+    팀에서 나가거나 탈퇴할 수 있다. 없는 팀 404 `TEAM_NOT_FOUND`, 없는 줄(또는 그 팀의 줄이 아님) 404 `MEMBER_NOT_FOUND`.
+  - 지우는 방식은 감독의 `DELETE /api/teams/{teamId}/members/{memberId}`와 같다(스쿼드에서 그 줄을 가리키던 자리의 처리 포함).
+  - 그 팀의 감독에게 고객센터 메시지(`sender: "NOTICE"`)와 `SUPPORT_MESSAGE` 푸시로 알린다. **지워진 사람의 이름은 통지에 싣지
+    않는다**: "운영자가 당사자의 요청에 따라 회원님 팀의 명단에서 한 줄을 삭제했습니다. 본인의 동의 없이 다른 사람의 이름을 명단에
+    적지 말아 주세요. 이의가 있으면 이 고객센터로 알려 주세요."
+  - 운영자 세션이 필요하고 접속기록에 남는다(teamId·memberId — 이름은 남기지 않는다).
 - `DELETE /api/admin/users/{userId}/suspension` → 204 (이용 제한 해제. 없는 사용자 404 `USER_NOT_FOUND`).
 - `POST /api/admin/users/deletions` (v1.37.3) — **DB를 백업에서 되살린 뒤, 백업 시점 이후에 탈퇴했던 계정을 다시 탈퇴시키는 용도.**
   평시에는 꺼 둔다: BE env `ADMIN_ACCOUNT_DELETION_ENABLED`(기본 `false`)가 `true`가 아니면 **404 `NOT_FOUND`**(운영자 계정이
@@ -2496,6 +2547,14 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
 - 채팅방에 처음 들어갈 때 한 번(기기에 기억): "신고가 접수되면 확인을 위해 운영자가 대화를 볼 수 있습니다."
 - **운영자 화면**: 운영자 계정이면 마이 탭에 "신고함"(문의함과 같은 판정 방식 — 운영자 API가 403이 아닌지). 목록 → 상세(대상 사본,
   채팅 문맥) → 조치(가림·삭제·제한·조치 없음, 메모). 꾸밈보다 정확한 표시가 먼저다.
+- **운영자의 신고 등록 (v1.40.0)**: 신고함에 "신고 등록" — 접수 경로(메일로 받음 / 운영자 확인), 대상 종류(모집글·리뷰·팀), 대상
+  번호, 사유(대상에 맞는 것만), 명예훼손이면 권리자, 메모. 메모 칸 아래에 "신고한 사람의 이름·메일 주소는 적지 마세요"를 보인다.
+  번호를 손으로 넣는 실수를 줄이도록, 운영자에게는 모집글 상세·리뷰 항목·팀 페이지의 더보기에 "운영자 신고 등록"을 두어 대상이
+  채워진 채로 들어오게 한다(직접 입력도 남긴다). 등록 뒤에는 그 신고의 상세로 간다. 목록·상세에 접수 경로(`source`)와 접수
+  메모(`operatorNote`)를 보인다.
+- **운영자의 명단 한 줄 삭제 (v1.40.0)**: 운영자에게는 팀 페이지의 명단에서 계정과 이어지지 않은 줄에 "운영자 삭제"가 보인다.
+  확인창: "이 줄을 명단에서 삭제할까요? 감독에게 알림이 갑니다." 409 `MEMBER_HAS_ACCOUNT`는 "가입한 계정과 이어진 줄은 지울 수
+  없어요". 운영자 세션이 없으면 OTP 화면을 거친다.
 
 ## 8. 푸시 알림 (v1.4.0)
 
