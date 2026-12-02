@@ -125,8 +125,11 @@ public class TeamMemberService {
         teamMemberRepository.delete(member);
         // 감독은 자기 팀 명단이 바뀐 것을 알아야 한다. <b>지워진 사람의 이름은 싣지
         // 않는다</b> — 이름을 빼 달라고 해서 지운 건이라 통지가 그 이름을 다시 적으면
-        // 지운 보람이 없다.
-        supportService.notice(team.getOwner(), notices.toOwnerMemberRemoved());
+        // 지운 보람이 없다. 대신 등번호·포지션으로 어느 줄인지 알려 준다. 값은 지우기
+        // <b>전에</b> 읽어 둔 엔티티에서 가져온다.
+        supportService.notice(team.getOwner(), notices.toOwnerMemberRemoved(
+                member.getBackNumber(),
+                member.getPosition() == null ? null : member.getPosition().displayName()));
     }
 
     /**

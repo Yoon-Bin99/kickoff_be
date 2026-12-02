@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kickoff.be.operator.service.OperatorGuard;
 import com.kickoff.be.support.IntegrationTestSupport;
 import com.kickoff.be.support.entity.SupportSender;
+import com.kickoff.be.team.entity.Position;
 import com.kickoff.be.team.entity.Team;
 import com.kickoff.be.team.entity.TeamMember;
 import com.kickoff.be.user.entity.User;
@@ -60,12 +61,61 @@ class AdminMemberDeleteTest extends IntegrationTestSupport {
     }
 
     /**
-     * 감독은 자기 팀 명단이 바뀐 것을 알아야 한다. <b>지워진 사람의 이름은 싣지 않는다</b>
-     * — 이름을 빼 달라고 해서 지운 건인데 통지가 그 이름을 다시 적으면 지운 보람이 없다.
+     * 감독은 자기 팀 명단이 바뀐 것을 알아야 한다 (계약서 §7-2, 문구 v1.40.1).
+     *
+     * <b>지워진 사람의 이름은 싣지 않는다</b> — 이름을 빼 달라고 해서 지운 건인데 통지가
+     * 그 이름을 다시 적으면 지운 보람이 없다. <b>대신 등번호·포지션으로 어느 줄인지</b>
+     * 알려 준다. 그것도 없으면 감독은 서른 줄 가운데 무엇이 없어졌는지 알 수 없고,
+     * "다시 적지 말아 주세요"가 가리킬 대상이 사라진다.
      */
     @Test
-    @DisplayName("감독에게 통지가 가고 거기에 지워진 이름은 없다")
-    void ownerIsNotifiedWithoutTheName() throws Exception {
+    @DisplayName("통지에 등번호와 포지션이 담기고 지워진 이름은 없다")
+    void ownerIsNotifiedWithTheRowButNotTheName() throws Exception {
+        TeamMember full = addMember("박영희", 7, Position.FW);
+
+        admin(delete("/api/admin/teams/{teamId}/members/{memberId}",
+                team.getId(), full.getId()))
+                .andExpect(status().isNoContent());
+
+        assertThat(noticesTo(owner))
+                .singleElement()
+                .satisfies(notice -> {
+                    assertThat(notice).isEqualTo("당사자의 요청에 따라 운영자가 회원님 팀의 "
+                            + "명단에서 한 줄(등번호 7, 공격수)을 삭제했습니다. 이 사람을 "
+                            + "명단에 다시 적지 말아 주세요. 명단에는 본인이 동의한 사람만 "
+                            + "적어 주세요(이용약관 제8조). 이의가 있으면 이 고객센터로 "
+                            + "알려 주세요.");
+                    assertThat(notice).doesNotContain("박영희");
+                });
+    }
+
+    /** 하나만 있으면 그것만 적는다 — 빈 자리가 "등번호 null" 로 나가면 안 된다. */
+    @Test
+    @DisplayName("등번호만 있으면 등번호만, 포지션만 있으면 포지션만 적는다")
+    void rowLabelUsesWhatIsThere() throws Exception {
+        TeamMember numberOnly = addMember("최가", 10, null);
+        admin(delete("/api/admin/teams/{teamId}/members/{memberId}",
+                team.getId(), numberOnly.getId()))
+                .andExpect(status().isNoContent());
+        assertThat(noticesTo(owner)).singleElement()
+                .satisfies(notice -> assertThat(notice)
+                        .contains("한 줄(등번호 10)을 삭제했습니다"));
+
+        supportMessageRepository.deleteAll();
+
+        TeamMember positionOnly = addMember("정나", null, Position.GK);
+        admin(delete("/api/admin/teams/{teamId}/members/{memberId}",
+                team.getId(), positionOnly.getId()))
+                .andExpect(status().isNoContent());
+        assertThat(noticesTo(owner)).singleElement()
+                .satisfies(notice -> assertThat(notice)
+                        .contains("한 줄(골키퍼)을 삭제했습니다"));
+    }
+
+    /** 둘 다 비어 있는 줄이 있다 — 그때는 괄호째 빠진다 (계약서 §7-2). */
+    @Test
+    @DisplayName("등번호도 포지션도 없으면 괄호가 빠진다")
+    void rowLabelDisappearsWhenEmpty() throws Exception {
         admin(delete("/api/admin/teams/{teamId}/members/{memberId}",
                 team.getId(), handwritten.getId()))
                 .andExpect(status().isNoContent());
@@ -74,7 +124,7 @@ class AdminMemberDeleteTest extends IntegrationTestSupport {
                 .singleElement()
                 .satisfies(notice -> {
                     assertThat(notice).contains("명단에서 한 줄을 삭제했습니다");
-                    assertThat(notice).doesNotContain("이철수");
+                    assertThat(notice).doesNotContain("등번호", "null", "한 줄(");
                 });
     }
 
@@ -192,8 +242,13 @@ class AdminMemberDeleteTest extends IntegrationTestSupport {
     // ── 헬퍼
 
     private TeamMember addMember(String name) {
+        return addMember(name, null, null);
+    }
+
+    private TeamMember addMember(String name, Integer backNumber, Position position) {
         return transactionTemplate.execute(status -> teamMemberRepository.save(
-                TeamMember.builder().team(team).name(name).build()));
+                TeamMember.builder().team(team).name(name)
+                        .backNumber(backNumber).position(position).build()));
     }
 
     /** 가입한 사람이 팀에 들어온 줄 — 이쪽은 운영자가 지우지 않는다. */

@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Properties;
 import org.springframework.stereotype.Component;
 
@@ -70,14 +71,32 @@ public class ReportNotices {
     }
 
     /**
-     * 감독에게 — 운영자가 명단의 한 줄을 지웠다 (계약서 §7-2, v1.40.0).
+     * 감독에게 — 운영자가 명단의 한 줄을 지웠다 (계약서 §7-2, v1.40.0 / 문구 v1.40.1).
      *
      * <b>지워진 사람의 이름은 싣지 않는다.</b> 그 사람이 "내 이름을 빼 달라"고 해서
-     * 지운 것인데, 통지가 다시 그 이름을 적으면 지운 보람이 없다. 감독은 명단을 보면
-     * 어느 줄이 없어졌는지 알 수 있다.
+     * 지운 것인데, 통지가 다시 그 이름을 적으면 지운 보람이 없다.
+     *
+     * <b>대신 등번호·포지션으로 어느 줄인지 알려 준다.</b> 이름도 없고 표시도 없으면
+     * 감독은 명단 서른 줄 가운데 무엇이 없어졌는지 알 수 없고, 그러면 "다시 적지 말아
+     * 주세요"가 가리킬 대상이 없다. 둘 다 비어 있는 줄이 있으므로 괄호는 통째로 빠진다.
+     *
+     * @param backNumber   등번호. 없으면 null
+     * @param positionName 포지션의 한글 이름({@code Position#displayName}). 없으면 null
      */
-    public String toOwnerMemberRemoved() {
-        return format("member.removed-by-operator");
+    public String toOwnerMemberRemoved(Integer backNumber, String positionName) {
+        return format("member.removed-by-operator", rowLabel(backNumber, positionName));
+    }
+
+    /** {@code "(등번호 7, 공격수)"}, {@code "(등번호 7)"}, {@code "(공격수)"}, 또는 빈 문자열. */
+    private String rowLabel(Integer backNumber, String positionName) {
+        List<String> parts = new java.util.ArrayList<>(2);
+        if (backNumber != null) {
+            parts.add("등번호 " + backNumber);
+        }
+        if (positionName != null && !positionName.isBlank()) {
+            parts.add(positionName);
+        }
+        return parts.isEmpty() ? "" : "(" + String.join(", ", parts) + ")";
     }
 
     /**
