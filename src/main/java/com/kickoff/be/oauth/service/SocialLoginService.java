@@ -2,6 +2,8 @@ package com.kickoff.be.oauth.service;
 
 import com.kickoff.be.auth.jwt.JwtTokenProvider;
 import com.kickoff.be.auth.jwt.RefreshTokenProvider;
+import com.kickoff.be.common.BusinessException;
+import com.kickoff.be.common.ErrorCode;
 import com.kickoff.be.oauth.dto.OAuthProfile;
 import com.kickoff.be.oauth.entity.AuthProvider;
 import com.kickoff.be.oauth.entity.SocialAccount;
@@ -32,6 +34,7 @@ public class SocialLoginService {
     private final SocialAccountRepository socialAccountRepository;
     private final JwtTokenProvider tokenProvider;
     private final RefreshTokenProvider refreshTokenProvider;
+    private final com.kickoff.be.auth.service.SignupProperties signupProperties;
 
     public record SocialLoginResult(String accessToken, String refreshToken, boolean newUser) {
     }
@@ -44,6 +47,18 @@ public class SocialLoginService {
                 .findByProviderAndProviderUserId(provider, profile.providerUserId());
         if (linked.isPresent()) {
             return issue(linked.get().getUser(), false);
+        }
+
+        // 가입 스위치 (계약서 §3, v1.41.0). 여기까지 왔다는 것은 처음 보는 소셜 계정이라는
+        // 뜻이고, 그러면 아래에서 계정을 <b>만들게</b> 된다 — 닫혀 있으면 만들지 않는다.
+        //
+        // 규칙 1 뒤에 두는 것이 핵심이다. 이미 연동된 사람은 그대로 로그인해야 한다 —
+        // 앞에 두면 가입을 닫는 순간 기존 소셜 사용자 전원이 함께 막힌다.
+        //
+        // 여기서 던지는 예외는 OAuthService 가 받아 기존 실패 전달 방식(복귀 URL 의 error
+        // 파라미터)으로 내려보낸다 — 그래서 전달 경로를 새로 만들 필요가 없다.
+        if (!signupProperties.isOpen()) {
+            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
         }
 
         // 규칙 2 — 연동 이력이 없으면 무조건 새 계정이다 (v1.3.4).

@@ -145,6 +145,14 @@ public enum ErrorCode {
     NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     PHONE_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 사용 중인 전화번호입니다."),
 
+    /**
+     * 가입을 닫아 둔 동안의 가입 시도 (계약서 §3 {@code signup-policy}, v1.41.0).
+     *
+     * 403 이다 — 요청이 잘못된 것이 아니라 지금 그 길이 닫혀 있다. 이미 있는 계정의
+     * 로그인·이용은 그대로이므로 401 도 아니다.
+     */
+    SIGNUP_CLOSED(HttpStatus.FORBIDDEN, "지금은 새 가입을 받지 않습니다. 곧 열립니다."),
+
     /** 전화번호 문자 인증 (계약서 §3-2, v1.15.0). */
     PHONE_NOT_VERIFIED(HttpStatus.BAD_REQUEST, "전화번호 인증이 필요합니다."),
     VERIFICATION_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "인증번호가 일치하지 않습니다."),

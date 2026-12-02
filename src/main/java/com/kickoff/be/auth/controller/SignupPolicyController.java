@@ -26,10 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class SignupPolicyController {
 
     private final VerificationProperties verificationProperties;
+    private final com.kickoff.be.auth.service.SignupProperties signupProperties;
 
     @GetMapping("/signup-policy")
     public ResponseEntity<SignupPolicyResponse> signupPolicy() {
-        return ResponseEntity.ok(
-                new SignupPolicyResponse(verificationProperties.phoneRequired()));
+        return ResponseEntity.ok(new SignupPolicyResponse(
+                verificationProperties.phoneRequired(), signupProperties.isOpen()));
     }
 }

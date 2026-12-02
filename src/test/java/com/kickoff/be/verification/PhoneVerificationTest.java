@@ -254,7 +254,10 @@ class PhoneVerificationTest extends IntegrationTestSupport {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/api/auth/signup-policy"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.phoneVerificationRequired").value(false));
+                .andExpect(jsonPath("$.phoneVerificationRequired").value(false))
+                // 가입 스위치의 기본값은 열림이다 (v1.41.0) — 설정을 빠뜨린 배포가 가입을
+                // 막는 쪽으로 실패하면, 아무도 들어올 수 없는 서비스가 정상처럼 보인다.
+                .andExpect(jsonPath("$.signupOpen").value(true));
     }
 
     // ── 인증 경계
