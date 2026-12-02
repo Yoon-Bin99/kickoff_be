@@ -74,7 +74,10 @@ class ModeratedContentTest extends IntegrationTestSupport {
                         .header(HttpHeaders.AUTHORIZATION, bearer(author)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.moderation.status").value("HIDDEN"))
-                .andExpect(jsonPath("$.moderation.until").isNotEmpty());
+                .andExpect(jsonPath("$.moderation.until").isNotEmpty())
+                // 신고로 가려진 것이라 false 다 (v1.40.2) — FE 가 이 값으로 안내 문구를
+                // 가르므로, 빠지거나 뒤집히면 "운영 정책에 따라"가 신고 건에 나간다.
+                .andExpect(jsonPath("$.moderation.byOperator").value(false));
     }
 
     @Test
@@ -204,7 +207,9 @@ class ModeratedContentTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.content", org.hamcrest.Matchers.hasSize(1)))
                 .andExpect(jsonPath("$.content[0].rating").doesNotExist())
                 .andExpect(jsonPath("$.content[0].comment").doesNotExist())
-                .andExpect(jsonPath("$.content[0].moderation.status").value("HIDDEN"));
+                .andExpect(jsonPath("$.content[0].moderation.status").value("HIDDEN"))
+                // 리뷰의 자리 표시 문구는 FE 가 이 값으로 가른다 (v1.40.2).
+                .andExpect(jsonPath("$.content[0].moderation.byOperator").value(false));
         assertThat(review.getId()).isNotNull();
     }
 

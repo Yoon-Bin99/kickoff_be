@@ -8,10 +8,15 @@ import java.time.OffsetDateTime;
  * 조치가 없거나 기한이 지났으면 <b>필드 자체가 null</b> 이다. FE 는 이 값이 있을 때만
  * 가림 표시를 그린다.
  *
- * @param status {@code HIDDEN} 이면 임시 가림, {@code REMOVED} 면 삭제
- * @param until  {@code HIDDEN} 의 기한. {@code REMOVED} 면 null
+ * @param status     {@code HIDDEN} 이면 임시 가림, {@code REMOVED} 면 삭제
+ * @param until      {@code HIDDEN} 의 기한. {@code REMOVED} 면 null
+ * @param byOperator  그 임시 가림이 운영자 확인만으로 걸렸는지 (v1.40.2). FE 가 리뷰의
+ *                   자리 표시와 내 글·내 팀 소개의 안내 문구를 가르는 값이다 — 서버가
+ *                   만들어 주는 410 {@code message} 와 같은 규칙이어야 한다.
+ *                   {@code REMOVED} 는 늘 false(삭제 문구는 경로를 가리지 않는다)
  */
-public record ModerationResponse(ModerationStatus status, OffsetDateTime until) {
+public record ModerationResponse(ModerationStatus status, OffsetDateTime until,
+                                 boolean byOperator) {
 
     /**
      * 응답을 만드는 자리에서는 "지금" 을 따로 받지 않는다.
@@ -28,7 +33,8 @@ public record ModerationResponse(ModerationStatus status, OffsetDateTime until) 
         if (moderation == null || !moderation.isActiveAt(now)) {
             return null;
         }
-        return new ModerationResponse(moderation.getStatus(), moderation.getUntil());
+        return new ModerationResponse(moderation.getStatus(), moderation.getUntil(),
+                moderation.isByOperator());
     }
 
     /**
@@ -46,7 +52,7 @@ public record ModerationResponse(ModerationStatus status, OffsetDateTime until) 
         // 운영자가 등록한 신고만으로 가려진 자리에는 "신고"를 말하지 않는다 (v1.40.0) —
         // 신고한 사람이 없는 건이라 사실과 다르다.
         return moderation.isByOperator()
-                ? "운영 기준에 따라 임시로 가려진 %s입니다.".formatted(what)
+                ? "운영 정책에 따라 임시로 가려진 %s입니다.".formatted(what)
                 : "신고로 임시로 가려진 %s입니다.".formatted(what);
     }
 }

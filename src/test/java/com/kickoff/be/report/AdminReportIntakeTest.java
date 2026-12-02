@@ -223,17 +223,26 @@ class AdminReportIntakeTest extends IntegrationTestSupport {
 
         assertThat(postRepository.findById(post.getId()).orElseThrow()
                 .getModeration().getStatus().name()).isEqualTo("HIDDEN");
+        // 법무가 확인한 문안이다 (v1.40.1). <b>통째로 비교한다</b> — 한 조각만 보면
+        // 뒤 문장이 "양쪽 의견을 확인한 뒤"로 되돌아가도 테스트가 통과한다(맞은편
+        // 당사자가 없는 건이라 그 말이 들어가면 안 된다).
+        String until = java.time.OffsetDateTime.now().plusDays(30)
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy년 M월 d일"));
         assertThat(noticesTo(author))
                 .singleElement()
                 .satisfies(notice -> {
-                    assertThat(notice).contains("운영 기준에 맞지 않는 것으로 확인되어");
+                    assertThat(notice).isEqualTo("회원님의 모집글이 운영 정책에 맞지 않는 "
+                            + "것으로 보여 임시로 가려졌습니다(" + until + "까지, 최대 30일)."
+                            + "\n사유: 스팸·광고·부적절한 내용"
+                            + "\n이의가 있으면 " + until + "까지 이 고객센터로 알려 주세요. "
+                            + "확인한 뒤 복원하거나 삭제합니다.");
                     assertThat(notice).doesNotContain("신고");
                 });
     }
 
     /** 가려진 자리의 표시도 같은 갈림을 따른다 (계약서 §7-2). */
     @Test
-    @DisplayName("운영자 등록 건으로 가려진 글의 410 문구는 운영 기준을 말한다")
+    @DisplayName("운영자 등록 건으로 가려진 글의 410 문구는 운영 정책을 말한다")
     void hiddenSlotTextFollowsTheSource() throws Exception {
         register("OPERATOR", "SPAM", "", null).andExpect(status().isCreated());
         resolveHide();
@@ -243,7 +252,56 @@ class AdminReportIntakeTest extends IntegrationTestSupport {
                         .header(HttpHeaders.AUTHORIZATION, bearer(stranger)))
                 .andExpect(status().isGone())
                 .andExpect(jsonPath("$.message")
-                        .value("운영 기준에 따라 임시로 가려진 게시물입니다."));
+                        .value("운영 정책에 따라 임시로 가려진 게시물입니다."));
+    }
+
+    /**
+     * 응답의 {@code moderation.byOperator} 가 410 문구와 같은 갈림을 들고 나간다
+     * (계약서 §7-2, v1.40.2).
+     *
+     * <b>FE 가 그리는 자리가 있어서 필요한 값이다.</b> 리뷰의 자리 표시와 내 글·내 팀
+     * 소개의 안내는 서버가 문장을 만들어 주지 않는다 — FE 가 이 값을 보고 가른다.
+     */
+    @Test
+    @DisplayName("운영자 등록 건으로 가리면 moderation.byOperator 가 true 다")
+    void moderationCarriesByOperator() throws Exception {
+        register("OPERATOR", "SPAM", "", null).andExpect(status().isCreated());
+        Long reportId = reportRepository.findAll().get(0).getId();
+        resolveHide();
+
+        // 작성자는 자기 글을 그대로 열 수 있다 — 거기 실려 나간다
+        mockMvc.perform(get("/api/posts/{id}", post.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(author)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation.status").value("HIDDEN"))
+                .andExpect(jsonPath("$.moderation.byOperator").value(true));
+
+        // 신고 상세의 moderation 도 같은 값이다
+        admin(get("/api/admin/reports/{id}", reportId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation.byOperator").value(true));
+    }
+
+    /** 삭제는 경로를 가리지 않는다 (계약서 §7-2) — 삭제 문구에 신고가 없어서다. */
+    @Test
+    @DisplayName("삭제는 운영자 등록 건이어도 byOperator 가 false 다")
+    void removalIsNeverByOperator() throws Exception {
+        register("OPERATOR", "SPAM", "", null).andExpect(status().isCreated());
+        Long reportId = reportRepository.findAll().get(0).getId();
+
+        admin(post("/api/admin/reports/{id}/resolve", reportId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"action\":\"REMOVE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation.status").value("REMOVED"))
+                .andExpect(jsonPath("$.moderation.byOperator").value(false));
+
+        User stranger = createUser("stranger@example.com", "지나가는", "010-7777-7777");
+        mockMvc.perform(get("/api/posts/{id}", post.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger)))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.message")
+                        .value("운영 정책에 따라 삭제된 게시물입니다."));
     }
 
     /**
@@ -280,6 +338,10 @@ class AdminReportIntakeTest extends IntegrationTestSupport {
 
         assertThat(noticesTo(author))
                 .anySatisfy(notice -> assertThat(notice).contains("신고가 접수되어"));
+        mockMvc.perform(get("/api/posts/{id}", post.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(author)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation.byOperator").value(false));
     }
 
     // ── 자동 임시 가림
