@@ -1,7 +1,12 @@
-# Kickoff API 계약 v1 (현재 v1.40.2)
+# Kickoff API 계약 v1 (현재 v1.41.0)
 
 조기축구 팀 매칭 앱. 이 문서가 FE/BE/채팅 서버 사이의 **단일 진실 공급원**이다.
 변경이 필요하면 임의로 고치지 말고 supervisor에게 보고할 것.
+
+> v1.41.0 (2026-12-02): **가입 스위치 (§3 — 금요일 웹 공개 준비, 법무 권고)**. 문자 인증을 켤 수 없는 동안에는 가입을 닫고
+> 둘러보기만 공개할 수 있어야 한다. ① BE env `SIGNUP_ENABLED`(기본 `true`). `false`면 새 계정이 만들어지는 모든 길(이메일 가입,
+> 소셜 로그인의 첫 가입)이 403 `SIGNUP_CLOSED`. 이미 있는 계정의 로그인·이용은 그대로다. ② `GET /api/auth/signup-policy`에
+> `signupOpen`. ③ FE는 `signupOpen`이 `false`면 가입 진입을 감추고 "곧 열립니다"로 보인다. 에러 `SIGNUP_CLOSED`.
 
 > v1.40.2 (2026-11-27): §7-2 — BE 구현 보고에서 나온 것. ① **`moderation` 오브젝트에 `byOperator`**(boolean): 그 가림이 운영자
 > 확인(`OPERATOR`)만으로 걸렸는지. 리뷰의 자리 표시와 내 글·내 팀 소개의 안내는 FE가 `moderation`을 보고 그리는데, 지금까지는
@@ -521,6 +526,7 @@
 | `REPORT_RATE_LIMITED` | 429 | 신고가 지난 24시간에 10건을 넘음 (v1.35.0) |
 | `OPERATOR_NOT_SUSPENDABLE` | 409 | 운영자 계정에 이용 제한을 걸려 함 (v1.37.3) |
 | `REPORT_NOT_FOUND` | 404 | (v1.35.0, 운영자 API) |
+| `SIGNUP_CLOSED` | 403 | 새 가입을 받지 않는 동안의 가입 시도 (v1.41.0, §3 `signup-policy`). `message`: "지금은 새 가입을 받지 않습니다. 곧 열립니다." |
 | `MEMBER_HAS_ACCOUNT` | 409 | 운영자가 지우려는 명단 한 줄이 가입한 계정과 이어져 있음 (v1.40.0, §7-2 운영자 API) |
 | `OPERATOR_SESSION_REQUIRED` | 401 | 운영자 API를 운영자 세션 없이(또는 만료된 세션으로) 호출 (v1.35.1, §7-2 「운영자 인증」). FE는 OTP 입력으로 보낸다 |
 | `OPERATOR_OTP_INVALID` | 401 | OTP가 틀림 (v1.35.1) |
@@ -1044,8 +1050,19 @@ API 차단)는 범위 밖 — v1은 화면 게이트만. 알려진 한계: 소�
 200 응답:
 
 ```json
-{ "phoneVerificationRequired": false }
+{ "phoneVerificationRequired": false, "signupOpen": true }
 ```
+
+- **`signupOpen` (v1.41.0)**: BE env `SIGNUP_ENABLED`(기본 `true`)의 현재값. `false`면 **새 계정이 만들어지는 모든 길을 막는다** —
+  `POST /api/auth/signup`은 403 `SIGNUP_CLOSED`(요청 값 검증보다 먼저 — 닫힌 동안에는 이메일·닉네임·전화번호의 사용 여부도
+  알려 주지 않는다), 소셜 로그인은 **이미 있는 계정이면 평소대로 로그인**하고 처음 보는 소셜 계정이면 계정을 만들지 않고
+  기존의 소셜 로그인 실패 전달 방식 그대로 `SIGNUP_CLOSED`를 돌려준다. 가입용 인증번호 발송(§3-2)도 닫힌 동안에는 403
+  `SIGNUP_CLOSED`(로그인한 계정의 전화번호 변경용 발송은 그대로). 로그인, 토큰 갱신, 비밀번호 재설정, 그 밖의 모든 API는
+  영향이 없다. 스위치는 재배포 없이 환경변수와 재기동으로 바꾼다.
+- **FE (v1.41.0)**: 앱·웹이 뜰 때와 가입 화면에 들어갈 때 이 값을 읽는다. `signupOpen`이 `false`면 "회원가입" 버튼·링크와 가입 화면
+  진입을 감추고 그 자리에 "곧 열립니다"를 보인다(가입 주소로 직접 들어오면 같은 안내 화면). 로그인 화면의 소셜 버튼은
+  두되, `SIGNUP_CLOSED`가 돌아오면 "지금은 새 가입을 받지 않습니다. 곧 열립니다."를 보인다. 값을 읽지 못하면(네트워크 오류)
+  열린 것으로 다루고, 서버의 403이 최종 판정이다. 필드가 없는 옛 서버는 `true`로 본다.
 
 - `PHONE_VERIFICATION_REQUIRED`의 현재값을 그대로 알린다. permitAll, 무헤더 호출.
 - **FE의 인증 UI 판정은 이 값만 따른다** (v1.16.0까지의 "발송 엔드포인트 존재 감지"
