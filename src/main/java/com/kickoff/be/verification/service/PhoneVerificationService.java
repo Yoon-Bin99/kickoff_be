@@ -57,6 +57,7 @@ public class PhoneVerificationService {
     private final PasswordEncoder passwordEncoder;
     private final VerificationProperties properties;
     private final SmsDispatchQuota dispatchQuota;
+    private final com.kickoff.be.auth.service.SignupProperties signupProperties;
 
     private final SecureRandom random = new SecureRandom();
 
@@ -68,8 +69,18 @@ public class PhoneVerificationService {
      * 생기고, 사용자는 오지 않는 문자를 3분간 기다린다. 실패하면 행째로 되돌려 재요청이
      * 레이트리밋에 걸리지 않게 한다 — 못 보낸 발송을 한도에 세는 건 부당하다.
      */
+    /**
+     * @param forSignup 가입하려는 사람의 요청인지 (계약서 §3, v1.41.0). 로그인한 계정의
+     *                  전화번호 변경용 발송은 {@code false} 이고, 가입을 닫아 둔
+     *                  동안에도 그대로 나간다 — 이미 가입한 사람의 일이라 막을 이유가 없다
+     */
     @Transactional
-    public void send(String phone, String clientIp) {
+    public void send(String phone, String clientIp, boolean forSignup) {
+        // 가입 스위치 (계약서 §3, v1.41.0). <b>한도를 세기 전에 본다</b> — 닫아 둔 동안의
+        // 요청이 요청자 한도를 먹어 치우면, 다시 열었을 때 그 사람이 한동안 못 받는다.
+        if (forSignup && !signupProperties.isOpen()) {
+            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
+        }
         OffsetDateTime now = OffsetDateTime.now();
         // 축이 둘이다. 번호당 한도(계약서 §3-2)와 요청자당 한도. 요청자 축이 없으면
         // 번호를 바꿔 가며 무제한으로 부를 수 있다 — 발송은 인증이 필요 없는 경로라

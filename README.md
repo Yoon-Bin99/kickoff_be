@@ -739,6 +739,7 @@ openssl rand -base64 32
 | `SOLAPI_API_KEY` / `SOLAPI_API_SECRET` / `SMS_SENDER` | | 셋 중 하나라도 비면 실제 발송 어댑터가 등록되지 않고 인증번호가 **서버 로그로만** 나간다 |
 | `SMS_ENABLED` | | `false`. 켜도 위 세 개가 없으면 502 |
 | `PHONE_VERIFICATION_REQUIRED` | | `false`. 가입에 전화 인증 토큰을 강제하지 않는다 (롤아웃 순서는 `application.yaml` 주석 참고) |
+| `SIGNUP_ENABLED` | | **`true`**(가입을 받는다). `false`로 두면 새 계정이 만들어지는 모든 길이 403 `SIGNUP_CLOSED`다 — 이메일 가입, 소셜 로그인의 첫 가입, 가입용 인증번호 발송. **이미 있는 계정의 로그인·이용은 그대로다**(연동된 소셜 로그인, 로그인한 계정의 번호 변경용 발송 포함). `GET /api/auth/signup-policy`의 `signupOpen`으로 FE가 가입 진입을 감춘다. 기본값을 열림으로 둔 것은 의도다 — 설정을 빠뜨린 배포가 가입을 막는 쪽으로 실패하면, 아무도 들어올 수 없는 서비스가 조용히 정상처럼 보인다 |
 | `BREVO_API_KEY` | | 메일 어댑터가 Brevo(HTTP)로 뜬다. **SMTP 설정이 함께 있어도 Brevo가 이긴다** — 기동 로그에 어느 쪽이 골라졌는지 찍힌다 |
 | `SMTP_HOST` / `SMTP_USERNAME` / `SMTP_PASSWORD` | | Brevo 키가 없을 때의 경로. **셋이 다 있어야** SMTP 어댑터가 뜬다. 하나라도 비면(그리고 Brevo도 없으면) 어댑터 자체가 등록되지 않고 메일 내용이 로그로만 나간다 |
 | `SMTP_PORT` | | 587. 어댑터 등록 조건에는 들어가지 않는다 |

@@ -38,9 +38,16 @@ public class AuthService {
     private final RefreshTokenProvider refreshTokenProvider;
     private final ConsentService consentService;
     private final PhoneVerificationService verificationService;
+    private final SignupProperties signupProperties;
 
     @Transactional
     public AuthResponse signup(SignupRequest request) {
+        // 가입 스위치 (계약서 §3, v1.41.0). <b>중복 검사보다 먼저다</b> — 닫아 둔 동안에는
+        // 이메일·닉네임·전화번호가 쓰이고 있는지도 알려 주지 않는다. 뒤에 두면 403 을
+        // 받기 전에 409 로 "그 주소는 이미 있다"가 새어 나간다.
+        if (!signupProperties.isOpen()) {
+            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
+        }
         // 유니크 규칙 (계약서 §3, v1.16.0). 폼 순서대로 본다 — FE 가 받은 코드로 해당
         // 입력칸에 포커스를 돌리므로, 여러 개가 겹쳤을 때 위쪽 칸부터 알려주는 게 낫다.
         // 이메일은 대소문자를 무시해 본다 (계약서 §3, v1.16.0). Kim@ 과 kim@ 은 같은
