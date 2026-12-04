@@ -21,14 +21,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <b>아직 오지 않은 날짜를 넣어도 된다.</b> 그날이 될 때까지는 아무에게도 재동의를
  * 요구하지 않으므로, 개정을 미리 공지하면서 값을 올려 둘 수 있다.
  *
- * @param effectiveAt 현행 문서의 시행일. 기본값은 지금 서빙 중인 방침 v2 의 시행일이다.
+ * @param effectiveAt 현행 문서의 시행일. 기본값은 지금 서빙 중인 약관·방침 v3 의 시행일이다.
  */
 @ConfigurationProperties(prefix = "kickoff.legal")
 public record LegalProperties(OffsetDateTime effectiveAt) {
 
-    /** 지금 {@code /terms}·{@code /privacy} 로 나가는 문서의 시행일 (방침 v2). */
+    /** 지금 {@code /terms}·{@code /privacy} 로 나가는 문서의 시행일 (약관·방침 v3). */
     private static final OffsetDateTime DEFAULT_EFFECTIVE_AT =
-            OffsetDateTime.parse("2026-09-08T00:00:00+09:00");
+            OffsetDateTime.parse("2026-12-04T00:00:00+09:00");
 
     public LegalProperties {
         // 설정을 빠뜨렸을 때 "아무도 동의가 필요 없다"로 떨어지면 안 된다. 기본값이

@@ -23,7 +23,7 @@ import org.springframework.http.MediaType;
  * 않았고, 그 사실이 어디에도 드러나지 않았다.
  *
  * 설정값은 건드리지 않고 <b>기록을 과거로 돌린다</b> — 구조 개편 전에 동의한 계정이 정확히
- * 이 모양이고, 시행일({@code 2026-09-08})을 실제 설정대로 두고 보는 쪽이 낫다.
+ * 이 모양이고, 시행일({@code 2026-12-04})을 실제 설정대로 두고 보는 쪽이 낫다.
  */
 class ConsentRevisionTest extends IntegrationTestSupport {
 
@@ -31,9 +31,16 @@ class ConsentRevisionTest extends IntegrationTestSupport {
     private static final OffsetDateTime BEFORE_EFFECTIVE =
             OffsetDateTime.parse("2026-08-01T10:00:00+09:00");
 
-    /** 현행 시행일 뒤의 동의 — 이미 현행 문서에 동의한 계정. */
+    /**
+     * 현행 시행일 뒤의 동의 — 이미 현행 문서에 동의한 계정.
+     *
+     * <b>시행일 바로 다음 순간으로 둔다.</b> 넉넉히 뒤로 잡아 두면 다음 개정 때 이 값이
+     * 조용히 "시행일보다 이른" 쪽으로 넘어가고, 그러면 <b>재동의를 받지 않아야 할
+     * 계정까지 받는다</b>는 반대 결론을 테스트가 통과시킨다 — v3 개정에서 실제로 그렇게
+     * 걸렸다(2026-10-01 이 새 시행일 2026-12-04 보다 앞이 됐다).
+     */
     private static final OffsetDateTime AFTER_EFFECTIVE =
-            OffsetDateTime.parse("2026-10-01T10:00:00+09:00");
+            OffsetDateTime.parse("2026-12-04T00:00:01+09:00");
 
     @Test
     @DisplayName("시행일보다 이른 동의는 다시 받는다")
