@@ -1,7 +1,7 @@
 package com.kickoff.be.passwordreset.service;
 
 import com.kickoff.be.common.LogMask;
-import com.kickoff.be.common.ServiceContact;
+import com.kickoff.be.common.ServiceContactProperties;
 import com.kickoff.be.email.client.EmailClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +28,7 @@ public class PasswordResetMailSender {
     private static final String SUBJECT = "[킥오프] 비밀번호 재설정 인증번호";
 
     private final EmailClient emailClient;
+    private final ServiceContactProperties contact;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -70,6 +71,6 @@ public class PasswordResetMailSender {
                 비밀번호는 그대로 유지됩니다.
 
                 이 메일은 발신 전용입니다. 문의는 앱 고객센터 또는 %s로 보내 주세요.
-                """.formatted(code, ServiceContact.SUPPORT_EMAIL);
+                """.formatted(code, contact.email());
     }
 }

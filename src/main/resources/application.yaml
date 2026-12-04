@@ -149,6 +149,16 @@ kickoff:
     # 토큰 없이 가입하는 구버전 앱이 도는 동안 꺼 둔다. 꺼져 있어도 토큰이 오면 검증한다.
     # 롤아웃 순서: BE 배포 → FE 배포 → preview 재빌드·배포 → true 전환.
     phone-required: ${PHONE_VERIFICATION_REQUIRED:false}
+  contact:
+    # 문의 연락처 (법무 의견, 2026-12-04). 서버가 보내는 메일이 문의를 이 주소로 돌린다.
+    #
+    # 비우면 코드의 기본값(ServiceContact.SUPPORT_EMAIL)을 쓴다. 설정값으로 둔 이유는
+    # 주소가 바뀌는 날 재빌드·재배포를 기다리지 않기 위해서다 — 그동안 메일은 이미
+    # 받지 않는 주소로 문의를 돌리게 된다.
+    #
+    # <b>약관·방침 문서는 이 값을 쓰지 않는다.</b> 그쪽은 시행일이 붙는 문서라, 서버
+    # 설정으로 글자를 갈아 끼우면 "언제부터 어느 주소였는지"가 사라진다.
+    email: ${SUPPORT_CONTACT_EMAIL:}
   signup:
     # 새 가입을 받을지 (계약서 §3 signup-policy, v1.41.0). <b>기본 true</b>.
     #

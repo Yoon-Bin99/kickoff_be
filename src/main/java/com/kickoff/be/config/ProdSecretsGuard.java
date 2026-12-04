@@ -48,13 +48,20 @@ public class ProdSecretsGuard {
         }
     }
 
+    /**
+     * <b>"설정하지 않았거나" 를 먼저 말한다</b> (인프라 의견, 2026-12-04).
+     *
+     * 환경변수를 주지 않으면 {@code application.yaml} 의 개발 기본값이 대신 들어온다 —
+     * 그래서 <b>빠뜨린 배포도 "개발 기본값입니다" 쪽으로 걸린다.</b> 그 문구만 보면
+     * "값을 잘못 넣었다"로 읽혀, 정작 아무것도 넣지 않은 사람이 자기 상황을 못 알아본다.
+     */
     private void requireRealSecret(String name, String value, String devDefault) {
         if (value == null || value.isBlank()) {
             throw new IllegalStateException(name + " 을 설정하세요. 운영에서는 비워 둘 수 없습니다.");
         }
         if (value.equals(devDefault)) {
-            throw new IllegalStateException(
-                    name + " 이 저장소에 적힌 개발 기본값입니다. 운영 값으로 설정하세요.");
+            throw new IllegalStateException(name + " 을 설정하지 않았거나 저장소에 적힌 개발"
+                    + " 기본값입니다. 운영 값으로 설정하세요.");
         }
     }
 }
