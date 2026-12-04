@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
  *
  * 시행일을 뒤로 밀어 "개정 후 재동의"를 함께 본다 — 그 판정이 이 한 설정값에 달려 있다.
  */
-@TestPropertySource(properties = "kickoff.legal.effective-at=2026-09-08T00:00:00+09:00")
+@TestPropertySource(properties = "kickoff.legal.effective-at=2026-12-04T00:00:00+09:00")
 class ConsentTeamOwnerTest extends IntegrationTestSupport {
 
     private User owner;

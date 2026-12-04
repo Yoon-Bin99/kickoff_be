@@ -13,7 +13,7 @@ package com.kickoff.be.common;
 public final class ServiceContact {
 
     /** 문의·신고를 받는 주소. 사람이 읽는 문구에 그대로 싣는다. */
-    public static final String SUPPORT_EMAIL = "support@kickoffleague.co.kr";
+    public static final String SUPPORT_EMAIL = "kickoffleague999@gmail.com";
 
     private ServiceContact() {
     }
