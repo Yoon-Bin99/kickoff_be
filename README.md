@@ -7,7 +7,7 @@
 
 1인 개발이고, 이 저장소는 서버만 담은 것이다. 앱·웹(Expo / React Native)과 채팅 서버는
 별도 저장소이며 비공개다. FE·BE·채팅 서버가 공유하는 **API 계약서 한 벌**이
-[`docs/api-contract.md`](docs/api-contract.md)에 있다(현재 v1.41.0).
+[`docs/api-contract.md`](docs/api-contract.md)에 있다(현재 v1.41.1).
 
 ## 어떤 서비스인가
 
