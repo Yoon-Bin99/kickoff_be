@@ -1,13 +1,218 @@
-# kickoff_be
+<img src="docs/assets/kickoff-green.png" alt="킥오프: 우리들의 리그" width="320">
 
-조기축구 팀 매칭 앱 **"킥오프: 우리들의 리그"**(줄여서 "킥오프")의 REST API 서버.
-프론트엔드는 옆 저장소 `kickoff_fe`(Expo / React Native)가 담당한다.
+# 킥오프: 우리들의 리그 — API 서버
 
-저장소·패키지·환경변수·딥링크 이름은 `kickoff` 그대로다 — 바꾸면 이미 깔린 앱의
-로그인과 세션이 끊긴다.
+**조기축구 팀끼리 상대 팀을 찾아 11대11 경기를 잡는 서비스**의 REST API 서버다.
+서비스 주소는 **https://kickoffleague.co.kr** — 시험 운영(베타)이고, 지금은 새 가입을 받지 않는다.
 
-- API 명세: **[docs/api-contract.md](docs/api-contract.md)** — 엔드포인트, DTO, 에러 코드, 열거형이 전부 여기 있다
-- 코드 규칙과 설계 배경: [CLAUDE.md](CLAUDE.md)
+1인 개발이고, 이 저장소는 서버만 담은 것이다. 앱·웹(Expo / React Native)과 채팅 서버는
+별도 저장소이며 비공개다. FE·BE·채팅 서버가 공유하는 **API 계약서 한 벌**이
+[`docs/api-contract.md`](docs/api-contract.md)에 있다(현재 v1.41.0).
+
+## 어떤 서비스인가
+
+1. 감독이 **모집글**을 올린다 — 날짜·시간·구장·원하는 실력 수준.
+2. 다른 팀이 **신청**하고, 글쓴이가 **수락**한다.
+3. 수락된 두 팀에게만 **연락처가 열리고 채팅방이 생긴다**(그전에는 서로의 번호를 볼 수 없다).
+4. 경기 뒤 **전적과 리뷰**가 팀 페이지에 쌓이고, 다음 상대를 고를 때 그것을 본다.
+5. 신고·차단·이용 제한이 그 사이를 받친다 — 처음 보는 사람과 약속을 잡는 서비스라서다.
+
+## 구성
+
+```mermaid
+flowchart TD
+    subgraph c["쓰는 사람"]
+        WEB["웹 브라우저"]
+        APP["앱 — Expo / React Native"]
+    end
+
+    PROXY["Caddy — TLS 종료 · 라우팅"]
+
+    subgraph s["서버"]
+        BE["BE — Spring Boot 4.1.1<br/>REST API · 이 저장소"]
+        CHAT["채팅 서버 — WebSocket<br/>별도 저장소"]
+        DB[("PostgreSQL")]
+    end
+
+    subgraph e["외부 연동"]
+        SOCIAL["카카오 · 네이버 로그인"]
+        PLACE["카카오 장소 검색"]
+        KMA["기상청 단기 · 중기예보"]
+        MSG["문자 · 메일"]
+        PUSH["Expo 푸시"]
+    end
+
+    WEB --> PROXY
+    APP --> PROXY
+    PROXY --> BE
+    PROXY --> CHAT
+    BE --> DB
+    BE -->|"이벤트 전달 · outbox"| CHAT
+    CHAT -->|"방 정보 조회"| BE
+    BE --> SOCIAL
+    BE --> PLACE
+    BE --> KMA
+    BE --> MSG
+    BE --> PUSH
+```
+
+채팅을 별도 서버로 뺀 이유는 장애를 나누기 위해서다. WebSocket 연결이 몰려 그쪽이
+흔들려도 글·신청·수락은 그대로 돈다. 두 서버는 **내부 API와 비밀 헤더**로만 붙고,
+BE가 보내야 하는 이벤트(매칭 취소, 탈퇴에 따른 대화 삭제)는 **outbox 표에 먼저 적고**
+뒤에 전달한다 — 채팅 서버가 꺼져 있던 동안의 일이 사라지지 않게.
+
+**배포 구성**: AWS 서울 리전의 단일 인스턴스에서 docker compose로 BE·채팅 서버·Caddy를
+띄우고, 데이터베이스는 관리형 PostgreSQL을 쓴다. 스키마는 Flyway가 만들고(현재 V35),
+운영에서는 Hibernate가 `validate`만 해서 엔티티와 스키마가 어긋나면 기동이 실패한다.
+
+## 기술 스택
+
+| | |
+|---|---|
+| 언어 · 런타임 | Java 17 |
+| 프레임워크 | Spring Boot 4.1.1 (Web MVC, Data JPA, Security, Validation) |
+| 빌드 | Gradle (wrapper 포함) |
+| 데이터베이스 | PostgreSQL (운영 · 테스트) / H2 (로컬 · 테스트) |
+| 마이그레이션 | Flyway — V1~V35 |
+| 인증 | JWT (jjwt 0.12.6) — access 1시간 + refresh 30일, refresh는 서버에 해시로 저장 |
+| 테스트 | JUnit 5, Spring Boot Test, MockMvc, AssertJ, Testcontainers |
+| 그 밖 | Jackson 3, Lombok, RestClient |
+
+규모: 메인 소스 375개 파일, 테스트 123개 클래스.
+
+## 직접 설계하며 판단이 필요했던 것
+
+각 항목은 "무엇이 문제였나 → 무엇을 골랐나 → 왜"다. 코드 안의 주석에도 같은 근거를
+남겨 두었다.
+
+**1. 웹의 refresh token을 쿼리가 아니라 HttpOnly 쿠키로**
+→ [`auth/cookie/WebTokenDelivery.java`](src/main/java/com/kickoff/be/auth/cookie/WebTokenDelivery.java) · [테스트](src/test/java/com/kickoff/be/auth/WebTokenCookieTest.java)
+
+앱은 소셜 로그인 뒤 토큰을 복귀 URL의 쿼리로 받는다. 그 URL은 OS가 앱에 넘기고 끝난다.
+웹은 다르다 — 같은 URL이 주소창과 히스토리에 남고, 그 페이지가 외부 자원을 하나라도
+부르면 `Referer`로 URL 전체가 제3자에게 간다. 30일짜리 토큰에는 무게가 다른 위험이라,
+웹에는 **60초·1회용 교환 코드**만 주고 refresh는 HttpOnly·Secure 쿠키로 내린다.
+이미 배포된 앱을 깨지 않으려고 분기 기준을 복귀 URL의 **스킴**으로 두었다.
+
+**2. 채팅 서버 분리와 outbox**
+→ [`chatlink/service/ChatOutboxDispatcher.java`](src/main/java/com/kickoff/be/chatlink/service/ChatOutboxDispatcher.java) · [테스트](src/test/java/com/kickoff/be/chatlink/ChatOutboxDeliveryTest.java)
+
+"탈퇴했으니 그 사람의 대화를 지워라"는 요청은 반드시 도착해야 한다(개인정보처리방침이
+약속한 것이다). 그런데 HTTP 한 번으로 보내면 상대가 꺼져 있을 때 그대로 사라진다.
+그래서 같은 트랜잭션에서 **outbox 표에 적고** 커밋 뒤에 보내고, 실패하면 지수적으로
+재시도한다. 오래 밀린 삭제 요청은 ERROR 로그로 올려 사람이 알아채게 했다.
+
+**3. 운영자 화면의 2단계 인증과 접속기록**
+→ [`operator/service/OperatorGuard.java`](src/main/java/com/kickoff/be/operator/service/OperatorGuard.java)
+
+운영자는 남의 문의와 신고된 대화를 본다. 로그인만으로 열면 계정 하나가 뚫리는 순간
+그 전부가 열린다. 그래서 일회용 비밀번호(TOTP)로 **30분 세션**을 따로 열게 하고, 호출마다
+누가·언제·누구의 정보를 봤는지 남긴다. **검사와 기록을 한 메서드에 묶은 것이 요점**이다 —
+나누면 "검사는 했는데 기록은 안 남는" 경로가 반드시 생긴다. 기록을 남기는 트랜잭션은
+따로 떼어, 조치가 롤백돼도 접근 사실은 남는다.
+
+**4. 신고 → 임시 가림 → 조치의 상태 설계**
+→ [`report/`](src/main/java/com/kickoff/be/report) · [`common/Moderation.java`](src/main/java/com/kickoff/be/common/Moderation.java)
+
+신고가 쌓이면 운영자 확인 전에도 글을 가려야 하지만, 그 수단이 **공격 도구가 되면** 안
+된다. 그래서 서로 다른 신고자 3명을 기준으로 삼고 **같은 팀의 신고는 1명으로 센다**(한
+팀이 셋이 달려들어 상대 글을 30일 가리는 일을 막는다). 가린 것은 지우지 않고 그 자리에
+조치 사실을 남기며, 가림 상태는 조회할 때마다 기한을 보고 판정해 **배치 없이 저절로
+풀린다**.
+
+**5. 계좌번호를 평문으로 두지 않기**
+→ [`common/crypto/FieldCipher.java`](src/main/java/com/kickoff/be/common/crypto/FieldCipher.java)
+
+모집글에 참가비 입금 계좌를 적을 수 있다. JPA 컨버터로 **저장 직전에 암호화하고 읽을 때
+복호화**해서, 도메인 코드는 평문만 다루고 DB에는 암호문만 남는다. 키가 없으면 서버가
+아예 뜨지 않게 했다 — 키 없이 뜨면 평문으로 쌓거나 조용히 저장을 건너뛰는데, 둘 다
+나중에 알아채기 어렵다.
+
+**6. 동의를 서버가 강제한다**
+→ [`consent/service/ConsentGate.java`](src/main/java/com/kickoff/be/consent/service/ConsentGate.java) · [테스트](src/test/java/com/kickoff/be/consent/ConsentGateTest.java)
+
+약관을 개정하면 다시 동의를 받아야 한다. 그 판정을 화면에 두면, 문서를 고친 날 앱이
+업데이트되지 않은 사람은 아무도 다시 동의하지 않는다. 그래서 **"지금 동의가 필요한가"를
+서버가 정하고**, 동의하지 않은 계정은 Spring Security의 인가 단계에서 403으로 끊는다.
+문서 조회·동의 제출·고객센터만 열어 둔다 — 그러지 않으면 빠져나올 수 없는 고리가 된다.
+
+**7. 경기일 날씨 — 남의 API를 우리 한도 안에서 쓰기**
+→ [`weather/`](src/main/java/com/kickoff/be/weather)
+
+기상청 예보를 요청마다 부르면 하루 한도를 금방 쓴다. 그래서 **발표 시각에 맞춰 미리
+받아 메모리에 두고**, 호출 수를 세어 한도의 절반에서 경고하고 90%에서 그날 호출을
+멈춘다(받아 둔 값으로 버틴다). 기상청 문서의 정상 코드가 표에는 `00`, 같은 문서의
+예시 응답에는 `0`으로 적혀 있어서 **둘 다 정상으로 받는다** — 한쪽만 보면 모든 호출이
+조용히 실패하고 날씨만 영영 비어 있게 된다.
+
+**8. 설정을 빠뜨린 배포가 조용히 뜨지 않게**
+→ [`config/ProdSecretsGuard.java`](src/main/java/com/kickoff/be/config/ProdSecretsGuard.java) · [테스트](src/test/java/com/kickoff/be/config/ProdSecretsGuardTest.java)
+
+JWT 서명 키에는 저장소에 적힌 개발용 기본값이 있었다. 운영에서 환경변수를 빠뜨리면
+에러도 경고도 없이 그 값으로 떴고, 저장소가 공개라 그 상태는 곧 누구나 토큰을 위조할 수
+있다는 뜻이었다. **운영에서 기본값·빈 값이면 기동을 멈춘다.** 실패 메시지에는 값도
+길이도 찍지 않는다 — 기동 실패 로그는 사람이 많이 보는 자리다.
+
+## 테스트와 품질
+
+| | |
+|---|---|
+| H2 (`./gradlew test`) | **1,133건 통과** |
+| PostgreSQL (`./gradlew postgresTest`) | **1,133건 통과** — Testcontainers로 실제 PostgreSQL을 띄운다 |
+
+**같은 테스트를 양쪽에서 돌리는 이유**가 있다. H2는 읽기 전용 트랜잭션을 강제하지 않고
+타입·제약도 느슨해서, PostgreSQL에서만 터지는 것이 있다. 실제로 "H2는 통과하는데 운영에서
+INSERT가 거부되는" 버그를 postgresTest가 잡았다. 테스트는 대부분 **왜 그렇게 동작해야
+하는지**를 주석으로 함께 적어 두었다 — 문구 하나, 순서 하나가 바뀌면 안 되는 이유가
+코드만 봐서는 드러나지 않는 자리가 많다.
+
+```bash
+./gradlew test           # H2
+./gradlew postgresTest   # 실제 PostgreSQL (Docker 필요)
+```
+
+## 로컬에서 실행
+
+JDK 17과 Docker(postgresTest용)만 있으면 된다.
+
+```bash
+./gradlew bootRun
+```
+
+dev 프로파일이 기본이다. H2 인메모리 DB에 Flyway가 스키마를 만들고, 시드 데이터가
+팀 6개·모집글 37개·신청·리뷰·신고·차단까지 넣어 화면마다 볼 것이 있는 상태로 띄운다.
+외부 키는 하나도 필요 없다 — 없으면 그 기능만 비활성이고 서버는 정상으로 뜬다.
+시드 계정은 전부 비밀번호 `pass1234`이고, 계정마다 보이는 화면이 다르다(아래
+[시드 계정](#시드-계정) 표).
+
+## 저장소 지도
+
+| 경로 | 내용 |
+|---|---|
+| [`docs/api-contract.md`](docs/api-contract.md) | **FE·BE·채팅 서버가 공유하는 단일 진실 공급원.** 엔드포인트·DTO·에러 코드·열거형 |
+| [`src/main/java/com/kickoff/be/`](src/main/java/com/kickoff/be) | 도메인별 패키지 — `auth` `user` `team` `post` `matchrequest` `review` `report` `block` `consent` `support` `operator` `chatlink` `weather` 등 |
+| [`src/main/resources/db/migration/`](src/main/resources/db/migration) | Flyway 마이그레이션 V1~V35 |
+| [`CLAUDE.md`](CLAUDE.md) | 코드 규칙과 설계 배경 |
+| 아래 이 문서의 뒷부분 | 운영자 화면, 소셜 로그인 설정, 배포 체크리스트, 환경변수 전수 |
+
+도메인 패키지 안은 `entity / repository / service / controller / dto`로 나누고, 외부 호출을
+감싸는 도메인은 `client`를 따로 둔다.
+
+## 만든 방식
+
+1인 개발이고, **AI 코딩 도구(Claude Code)를 역할별 세션으로 나눠** 썼다 — 서버, 프론트엔드,
+채팅 서버, 문서, 인프라를 각각 맡기고 그 사이를 API 계약서 한 벌로 묶는 방식이다.
+계약을 고쳐야 할 이유를 발견하면 코드를 먼저 바꾸지 않고 계약을 고친 뒤 양쪽에 퍼뜨린다.
+커밋의 `Co-Authored-By`가 그 기록이다.
+
+사람이 한 일은 요구사항과 제품 결정, 설계 선택의 판단, 결과 검증, 그리고 운영 판단이다.
+위 「직접 설계하며 판단이 필요했던 것」의 선택들이 그 결과다 — 무엇을 막고 무엇을 열어
+둘지, 어디서 실패하게 둘지는 코드가 알려 주지 않는다.
+
+---
+
+아래는 **개발·운영 문서**다. 로컬 환경 준비, 시드 계정, 운영자 화면, 소셜 로그인 설정,
+배포 체크리스트와 환경변수 전수가 이어진다.
 
 ## 요구사항
 
@@ -45,7 +250,7 @@ winget install --id EclipseAdoptium.Temurin.17.JDK -e
 Windows cmd/PowerShell에서는 `gradlew.bat bootRun`.
 
 `dev` 프로파일이 기본이라 별도 설정 없이 뜬다. H2 인메모리 DB를 쓰고, 기동할 때마다
-시드 데이터(팀 6개, 모집글 34개, 신청 13건, 리뷰 4건)가 새로 들어간다. 서버가 내려가면 데이터도 사라진다.
+시드 데이터(팀 6개, 모집글 37개, 신청 13건, 리뷰 4건)가 새로 들어간다. 서버가 내려가면 데이터도 사라진다.
 
 - 기본 주소: <http://localhost:8080>
 - `0.0.0.0`에 바인딩하므로 안드로이드 에뮬레이터에서는 `http://10.0.2.2:8080`으로 붙는다
