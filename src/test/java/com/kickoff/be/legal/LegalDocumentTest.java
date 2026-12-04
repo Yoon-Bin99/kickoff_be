@@ -105,14 +105,25 @@ class LegalDocumentTest extends IntegrationTestSupport {
                 new Unsupported("링크 [텍스트](주소)", Pattern.compile("\\[[^\\]]*\\]\\([^)]*\\)")),
                 new Unsupported("이미지 ![...]", Pattern.compile("!\\[")),
                 new Unsupported("코드블록 ```", Pattern.compile("^```", Pattern.MULTILINE)),
-                new Unsupported("인라인 코드 `", Pattern.compile("`")),
                 new Unsupported("인용 >", Pattern.compile("^>", Pattern.MULTILINE)),
-                new Unsupported("h3 이상 ###", Pattern.compile("^#{3,} ", Pattern.MULTILINE)),
-                // 들여쓰기는 공백이나 탭이지 줄바꿈이 아니다. 여기에 \s 를 쓰면 CRLF 문서에서
-                // 빈 줄의 \r\n 두 글자를 들여쓰기로 먹고, 뒤따르는 최상위 목록을 "들여쓴 항목"
-                // 으로 오탐한다. .gitattributes 로 LF 를 고정해 두었지만 검사식 자체도 막아 둔다.
-                new Unsupported("중첩 목록(들여쓴 항목)",
-                        Pattern.compile("^(?:[ ]{2,}|\\t)[-*] ", Pattern.MULTILINE)),
+                // h3 까지는 옮긴다 (2026-12-04). h4 부터는 여전히 못 다룬다 —
+                // 그만큼 깊은 조문 구조가 들어오면 화면 설계부터 다시 봐야 한다.
+                new Unsupported("h4 이상 ####", Pattern.compile("^#{4,} ", Pattern.MULTILINE)),
+                /*
+                 * 중첩은 <b>한 단계까지만</b> 옮긴다 (2026-12-04). 두 단계로 들여쓴 줄은
+                 * 바로 위 불릿의 이어지는 줄로 빨려 들어가 화면에서 평평해지는데, 그게
+                 * 눈에 띄지 않아서 여기서 막는다.
+                 *
+                 * 한 단계는 번호 뒤에 맞춰 3칸이고 두 단계는 6칸이다. 들여쓰기는 공백이나
+                 * 탭이지 줄바꿈이 아니다 — 여기에 \s 를 쓰면 CRLF 문서에서 빈 줄의 \r\n 을
+                 * 들여쓰기로 먹고 최상위 목록을 "들여쓴 항목" 으로 오탐한다.
+                 */
+                new Unsupported("두 단계 이상 중첩 목록",
+                        Pattern.compile("^(?:[ ]{6,}|\\t)[-*] ", Pattern.MULTILINE)),
+                // 들여쓴 번호 목록은 다루지 않는다 — 항목 안에서 번호가 새로 시작하는 모양이
+                // 되는데, 조항 번호와 섞이면 어느 번호를 가리키는지 알 수 없게 된다.
+                new Unsupported("들여쓴 번호 목록",
+                        Pattern.compile("^(?:[ ]{2,}|\\t)\\d+\\. ", Pattern.MULTILINE)),
                 new Unsupported("수평선 ---",
                         Pattern.compile("^-{3,}\\s*$", Pattern.MULTILINE)));
 
