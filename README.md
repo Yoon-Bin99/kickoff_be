@@ -1,3 +1,5 @@
+<img src="docs/assets/kickoff-logo.png" alt="킥오프: 우리들의 리그" width="480">
+
 # 킥오프: 우리들의 리그 — API 서버
 
 **조기축구 팀끼리 상대 팀을 찾아 11대11 경기를 잡는 서비스**의 REST API 서버다.
