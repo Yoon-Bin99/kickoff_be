@@ -24,6 +24,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
  *
  * SecurityConfig 의 anyRequest().authenticated() 가 기본값이라, 이 permitAll 한 줄을
  * 누가 지워도 테스트 없이는 아무도 모른다.
+ *
+ * <b>그림은 확정 로고에서 뽑은 것이다</b>(2026-12-04). 전에는 이 PNG 를 그려 내는 작은
+ * 도구를 저장소에 함께 두었는데, 로고가 확정되면서 그 도구가 만드는 그림과 실제로 쓰는
+ * 그림이 달라져 지웠다 — 쓰이지 않는 생성기가 남아 있으면 다음 사람이 그걸 고쳐서
+ * 그림이 바뀌지 않는 이유를 찾게 된다. 바꿀 일이 생기면 로고 원본에서 다시 뽑는다.
  */
 class ShareCardTest extends IntegrationTestSupport {
 
