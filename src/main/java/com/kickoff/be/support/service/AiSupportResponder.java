@@ -1,5 +1,6 @@
 package com.kickoff.be.support.service;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.common.ServiceName;
 import com.kickoff.be.support.client.AiSupportClient;
 import com.kickoff.be.support.client.AiSupportProperties;
@@ -133,7 +134,8 @@ public class AiSupportResponder {
         } catch (RuntimeException e) {
             // 타임아웃·인증 실패·크레딧 부족이 전부 여기로 온다. 사용자에게는 같은
             // 안내가 나가고 원인은 로그가 말한다 (계약서 §7-1 강등).
-            log.warn("AI 응답 실패 — 강등 안내로 대체 (userId={}): {}", userId, e.getMessage());
+            log.warn("AI 응답 실패 — 강등 안내로 대체 (userId={}): {}", userId,
+                    ExternalFailure.describe(e));
             answer = FALLBACK;
         }
         messageRepository.save(SupportMessage.builder()

@@ -33,16 +33,33 @@ public class WeatherStore {
     private final Map<String, MidLandForecast> midLand = new ConcurrentHashMap<>();
     private final Map<String, MidTemperature> midTemperature = new ConcurrentHashMap<>();
 
+    /**
+     * 마지막으로 예보를 받아 넣은 시각 (계약서 §7-3 — 관리자 시스템 상태의 날씨 수신 상태).
+     * 서버가 뜬 뒤 한 번도 없으면 null 이다. 보관분처럼 메모리에만 있다.
+     */
+    private volatile OffsetDateTime lastStoredAt;
+
     public void putShortTerm(String gridKey, ShortTermForecast forecast) {
         shortTerm.put(gridKey, forecast);
+        markStored();
     }
 
     public void putMidLand(String regId, MidLandForecast forecast) {
         midLand.put(regId, forecast);
+        markStored();
     }
 
     public void putMidTemperature(String regId, MidTemperature forecast) {
         midTemperature.put(regId, forecast);
+        markStored();
+    }
+
+    public OffsetDateTime lastStoredAt() {
+        return lastStoredAt;
+    }
+
+    private void markStored() {
+        lastStoredAt = OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
     }
 
     public Optional<ShortTermForecast> shortTerm(String gridKey, OffsetDateTime now) {
@@ -83,6 +100,7 @@ public class WeatherStore {
         shortTerm.clear();
         midLand.clear();
         midTemperature.clear();
+        lastStoredAt = null;
     }
 
     private <T> Optional<T> fresh(T held, java.util.function.Function<T, OffsetDateTime> announcedAt,

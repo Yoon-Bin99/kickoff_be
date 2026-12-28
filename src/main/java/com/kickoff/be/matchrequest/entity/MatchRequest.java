@@ -15,6 +15,8 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -56,6 +58,15 @@ public class MatchRequest extends BaseTimeEntity {
     @Column(nullable = false)
     private boolean depositPaid;
 
+    /**
+     * 수락된 시각 (계약서 §7-3, v1.42.0 — 관리자 대시보드의 기간별 성사 수).
+     *
+     * {@code updatedAt} 으로 대신하지 않는 이유: 입금 확인처럼 수락 뒤의 변경에도 움직인다.
+     * 매칭이 취소돼도 지우지 않는다 — 통계는 상태가 {@code ACCEPTED} 인 것만 센다.
+     */
+    @Column(name = "accepted_at")
+    private OffsetDateTime acceptedAt;
+
     @Builder
     private MatchRequest(MatchPost post, Team applicantTeam, String message) {
         this.post = post;
@@ -79,6 +90,7 @@ public class MatchRequest extends BaseTimeEntity {
 
     public void accept() {
         this.status = RequestStatus.ACCEPTED;
+        this.acceptedAt = OffsetDateTime.now().truncatedTo(ChronoUnit.MILLIS);
     }
 
     public void reject() {

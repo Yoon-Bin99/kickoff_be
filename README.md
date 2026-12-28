@@ -7,7 +7,7 @@
 
 1인 개발이고, 이 저장소는 서버만 담은 것이다. 앱·웹(Expo / React Native)과 채팅 서버는
 별도 저장소이며 비공개다. FE·BE·채팅 서버가 공유하는 **API 계약서 한 벌**이
-[`docs/api-contract.md`](docs/api-contract.md)에 있다(현재 v1.41.1).
+[`docs/api-contract.md`](docs/api-contract.md)에 있다(현재 v1.42.2).
 
 ## 어떤 서비스인가
 
@@ -779,6 +779,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 | `LEGAL_EFFECTIVE_AT` | △ | 현행 약관·방침의 시행일. 기본 `2026-09-08T00:00:00+09:00`. **재동의가 필요한 개정**(제3자 제공의 상대·목적·항목·기간 변경, 받는 항목 추가)일 때만 올린다 — 일반 개정은 공지로 충분하다(계약서 §3). 아직 오지 않은 날짜를 넣어도 되고, 그날부터 그 전에 동의한 계정이 동의 화면을 지난다 |
 | `MATCH_CONTACT_VISIBLE_DAYS` | | 경기 뒤 연락처·계좌가 상대 팀에게 보이는 기간. 기본 14. **바꾸면 FE 안내 문구와 방침의 보유 기간도 함께 고쳐야 한다**(계약서 §5) |
 | `OPERATOR_TOTP_SECRET` | **운영자 쓰면 O** | 운영자 일회용 비밀번호의 Base32 비밀키 (계약서 §7-2). **비밀값이다** — 이 값 하나로 운영자 화면 전체가 열린다. **비우면 운영자 API가 전부 403** (닫힌 쪽으로 실패). dev 기본값은 `KICKOFFDEVSECRET` |
+| `APP_VERSION` | | 돌고 있는 BE의 커밋 번호. 관리자 페이지 시스템 상태(`GET /api/admin/system`의 `server.version`, 계약서 §7-3)에 그대로 나간다. 이미지 빌드가 `.git`을 빼고 하므로 빌드 안에서는 알 수 없어 배포가 넣어 준다. 비우면 `null`(알 수 없음) |
 | `ADMIN_ACCOUNT_DELETION_ENABLED` | | 백업 복원 뒤 재탈퇴 API(`POST /api/admin/users/deletions`)를 연다. **기본 off, 평시에는 켜지 않는다** — 상시 열려 있으면 운영자 계정이 뚫렸을 때 대량 삭제 수단이 된다. 복원 작업 중에만 켜고 끝나면 끈다 |
 | `PUSH_ENABLED` | | `true`면 푸시 발송. **기본 off** — 실기기에 실수로 알림이 나가지 않게 |
 
