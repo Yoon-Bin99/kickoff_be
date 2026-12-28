@@ -1,5 +1,6 @@
 package com.kickoff.be.support.client;
 
+import com.kickoff.be.common.ExternalFailure;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,7 +64,7 @@ public class AnthropicAiSupportClient implements AiSupportClient {
         } catch (RuntimeException e) {
             // 키가 틀렸는지, 크레딧이 없는지, 그냥 느린지는 여기서 구분하지 않는다.
             // 사용자에게는 어차피 같은 강등 안내가 나가고, 원인은 로그가 말한다.
-            log.warn("AI 상담 호출 실패: {}", e.getMessage());
+            log.warn("AI 상담 호출 실패: {}", ExternalFailure.describe(e));
             throw new AiUnavailableException("AI 상담 호출 실패", e);
         }
 

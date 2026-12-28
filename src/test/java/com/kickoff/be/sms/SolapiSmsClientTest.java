@@ -19,6 +19,9 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -126,6 +129,24 @@ class SolapiSmsClientTest {
         // 삼키면 사용자는 오지 않는 문자를 3분간 기다린다
         assertThatThrownBy(() -> client.send("010-3333-4444", "본문"))
                 .isInstanceOf(RestClientResponseException.class);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("실패 로그에는 상태 코드와 errorCode 만 남는다 — 본문 문장은 남기지 않는다")
+    void failureLogKeepsOnlyCodes(CapturedOutput output) {
+        server.expect(requestTo("https://api.solapi.com/messages/v4/send"))
+                .andRespond(withBadRequest()
+                        .body("{\"errorCode\":\"InvalidFrom\",\"errorMessage\":"
+                                + "\"apiKey " + API_KEY + " to 010-3333-4444\"}")
+                        .contentType(MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.send("010-3333-4444", "본문"))
+                .isInstanceOf(RestClientResponseException.class);
+
+        assertThat(output).contains("솔라피 발송 실패 — HTTP 400 code=InvalidFrom")
+                .doesNotContain(API_KEY)
+                .doesNotContain("3333-4444");
     }
 
     private String captureAuthOf(String phone) {

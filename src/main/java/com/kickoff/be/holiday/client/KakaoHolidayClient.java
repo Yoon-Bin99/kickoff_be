@@ -1,5 +1,6 @@
 package com.kickoff.be.holiday.client;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.holiday.dto.Holiday;
 import java.net.URI;
 import java.time.Duration;
@@ -16,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -54,8 +56,9 @@ import tools.jackson.databind.json.JsonMapper;
  * 올린다. 전역 {@code RestClient.Builder}(read 5s)를 쓰지 않고 전용 팩토리로 3초를 잡았다.
  *
  * <h2>로그에 어드민 키를 남기지 않는다</h2>
- * 키는 헤더에 있어 URL 에는 안 실리지만, 예외·오류 본문에 헤더가 섞여 나올 여지가 있다.
- * {@link #maskKey} 로 {@code KakaoAK} 뒤를 가린다(테스트로 고정).
+ * 카카오는 키 형식이 틀리면 <b>받은 키를 오류 본문에 그대로 되돌려 준다</b>. 그래서 실패
+ * 문장에는 응답 본문을 싣지 않고 상태 코드와 오류 코드만 남긴다({@link ExternalFailure},
+ * 테스트로 고정).
  */
 @Slf4j
 @Component
@@ -92,19 +95,29 @@ public class KakaoHolidayClient {
     private final HolidayProperties properties;
     private final RestClient restClient;
 
+    @Autowired
     public KakaoHolidayClient(HolidayProperties properties) {
-        this.properties = properties;
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(WINDOW_TIMEOUT);
-        factory.setReadTimeout(WINDOW_TIMEOUT);
         // 전역 RestClient.Builder 를 쓰지 않는다 — 타임아웃을 이 호출만 3초로 두어야 한다.
-        this.restClient = RestClient.builder().requestFactory(factory).build();
+        this(properties, RestClient.builder().requestFactory(timeoutFactory()));
+    }
+
+    /** 테스트가 가짜 서버를 붙인 빌더를 넘긴다. */
+    KakaoHolidayClient(HolidayProperties properties, RestClient.Builder builder) {
+        this.properties = properties;
+        this.restClient = builder.build();
         // 키가 없는 것이 정상 동작의 하나라 기동을 막지 않는다. 그래서 기동 로그 한 줄이
         // 유일한 단서다 — 없으면 "달력에 임시공휴일이 안 칠해진다"를 눈으로 알 길이 없다.
         // 장소 검색 키와 같은 방식이다(KakaoPlaceSearchClient). 값 자체는 찍지 않는다.
         log.info("공휴일 키 {}", properties.isConfigured()
                 ? "설정됨"
                 : "없음 — 공휴일이 source NONE 으로 나간다");
+    }
+
+    private static SimpleClientHttpRequestFactory timeoutFactory() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(WINDOW_TIMEOUT);
+        factory.setReadTimeout(WINDOW_TIMEOUT);
+        return factory;
     }
 
     public boolean isConfigured() {
@@ -152,7 +165,8 @@ public class KakaoHolidayClient {
                     .retrieve()
                     .body(String.class);
         } catch (RuntimeException e) {
-            throw new HolidayLookupException("톡캘린더 호출 실패 — " + maskKey(e.getMessage()));
+            // 응답 본문·요청 주소는 싣지 않는다. 오류 본문에 보낸 키가 되돌아온다.
+            throw new HolidayLookupException("톡캘린더 호출 실패 — " + ExternalFailure.describe(e));
         }
     }
 
@@ -201,11 +215,14 @@ public class KakaoHolidayClient {
         try {
             root = MAPPER.readValue(body, Map.class);
         } catch (RuntimeException e) {
-            throw new HolidayLookupException("응답을 JSON 으로 읽지 못했다 — " + head(body));
+            throw new HolidayLookupException("응답을 JSON 으로 읽지 못했다 (" + body.length() + "자)");
         }
         if (!(root.get("events") instanceof List<?> events)) {
             // 오류 응답({"msg":...,"code":-401})도 여기로 떨어진다. 실패로 올려야 한다.
-            throw new HolidayLookupException("응답에 events 배열이 없다 — " + head(body));
+            // 본문은 싣지 않는다 — 오류 코드만 남긴다.
+            String code = ExternalFailure.codeIn(root);
+            throw new HolidayLookupException("응답에 events 배열이 없다"
+                    + (code == null ? "" : " — code=" + code));
         }
         List<Holiday> holidays = new ArrayList<>();
         events.forEach(event -> addIfHoliday(holidays, event, year));
@@ -306,19 +323,6 @@ public class KakaoHolidayClient {
         }
         String s = String.valueOf(value).strip();
         return s.isEmpty() ? null : s;
-    }
-
-    private static String head(String body) {
-        String masked = maskKey(body);
-        return masked.length() <= 200 ? masked : masked.substring(0, 200) + "…";
-    }
-
-    /**
-     * 로그에 어드민 키가 섞이지 않게 한다. 키는 헤더에 있어 URL 에는 안 실리지만, 예외
-     * 메시지나 오류 본문에 요청 헤더가 묻어 나오는 경우를 막는다.
-     */
-    static String maskKey(String text) {
-        return text == null ? "" : text.replaceAll("(?i)(KakaoAK\\s+)[^\\s\"',}&]+", "$1***");
     }
 
     /**

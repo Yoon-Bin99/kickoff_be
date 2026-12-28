@@ -2,6 +2,7 @@ package com.kickoff.be.oauth.client;
 
 import com.kickoff.be.common.BusinessException;
 import com.kickoff.be.common.ErrorCode;
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.oauth.dto.OAuthProfile;
 import com.kickoff.be.oauth.entity.AuthProvider;
 import java.nio.charset.StandardCharsets;
@@ -85,7 +86,8 @@ public class KakaoOAuthClient implements OAuthClient {
         Map<String, Object> body = post(TOKEN_URL, form);
         String accessToken = (String) body.get("access_token");
         if (accessToken == null) {
-            log.warn("카카오 토큰 교환 실패: {}", body);
+            // 본문 전체는 남기지 않는다 — 오류 코드만으로 원인(코드 만료·주소 불일치 등)이 갈린다.
+            log.warn("카카오 토큰 교환 실패 — code={}", ExternalFailure.codeIn(body));
             throw new BusinessException(ErrorCode.OAUTH_FAILED);
         }
         return accessToken;
@@ -96,7 +98,7 @@ public class KakaoOAuthClient implements OAuthClient {
         try {
             return restClient.post().uri(url).body(form).retrieve().body(Map.class);
         } catch (RuntimeException e) {
-            log.warn("카카오 호출 실패 {}: {}", url, e.getMessage());
+            log.warn("카카오 호출 실패 {}: {}", url, ExternalFailure.describe(e));
             throw new BusinessException(ErrorCode.OAUTH_FAILED);
         }
     }
@@ -108,7 +110,7 @@ public class KakaoOAuthClient implements OAuthClient {
                     .header("Authorization", "Bearer " + accessToken)
                     .retrieve().body(Map.class);
         } catch (RuntimeException e) {
-            log.warn("카카오 호출 실패 {}: {}", url, e.getMessage());
+            log.warn("카카오 호출 실패 {}: {}", url, ExternalFailure.describe(e));
             throw new BusinessException(ErrorCode.OAUTH_FAILED);
         }
     }

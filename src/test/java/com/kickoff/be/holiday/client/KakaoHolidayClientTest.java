@@ -2,6 +2,8 @@ package com.kickoff.be.holiday.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withUnauthorizedRequest;
 
 import com.kickoff.be.holiday.client.KakaoHolidayClient.Window;
 import com.kickoff.be.holiday.dto.Holiday;
@@ -15,6 +17,9 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 
 /**
  * 카카오 톡캘린더 응답 파싱·창 분할·합치기 (계약서 §8-2).
@@ -46,6 +51,10 @@ import org.junit.jupiter.api.Test;
  * 가시성을 넓히지 않으려고 테스트를 이 패키지에 뒀다).
  */
 class KakaoHolidayClientTest {
+
+    /** 가짜 키. 실패 문장·로그에 이 값이 보이면 실패다. */
+    private static final String FAKE_KEY = "FAKEADMINKEY0000TEST0000";
+
 
     // ───────────────────────── 파싱 (실응답) ─────────────────────────
 
@@ -400,21 +409,41 @@ class KakaoHolidayClientTest {
     // ───────────────────────── 로그 ─────────────────────────
 
     /**
-     * 어드민 키는 헤더에 있어 URL 에는 안 실리지만, 예외 메시지나 오류 본문에 요청 헤더가
-     * 묻어 나오는 경우가 있다. <b>비밀값</b>이라 로그에 남으면 안 된다 (계약서 §8-2).
+     * 카카오는 키 형식이 틀리면 <b>받은 키를 오류 본문에 그대로 되돌려 준다</b>. 그 본문이
+     * 예외 문장(→ 로그)에 실리면 안 된다. 상태 코드와 오류 코드만 남아야 한다.
      */
     @Test
-    @DisplayName("로그용 문자열에서 어드민 키가 가려진다")
-    void adminKeyIsMasked() {
-        String raw = "I/O error on GET request: headers=[Authorization:\"KakaoAK "
-                + "abcd1234SECRETADMINKEY\"], timeout";
+    @DisplayName("오류 본문에 키가 되돌아와도 실패 문장에는 상태·오류 코드만 남는다")
+    void adminKeyEchoedInErrorBodyIsNotKept() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(anything())
+                .andRespond(withUnauthorizedRequest()
+                        .body("{\"msg\":\"wrong appKey(" + FAKE_KEY + ") format\",\"code\":-401}")
+                        .contentType(MediaType.APPLICATION_JSON));
+        KakaoHolidayClient client =
+                new KakaoHolidayClient(new HolidayProperties(FAKE_KEY), builder);
 
-        String masked = KakaoHolidayClient.maskKey(raw);
+        assertThatThrownBy(() -> client.fetch(2026))
+                .isInstanceOf(HolidayLookupException.class)
+                .hasMessageContaining("HTTP 401")
+                .hasMessageContaining("code=-401")
+                .hasMessageNotContaining(FAKE_KEY)
+                .hasMessageNotContaining("wrong appKey");
+    }
 
-        assertThat(masked).doesNotContain("abcd1234SECRETADMINKEY");
-        assertThat(masked).contains("KakaoAK ***");
-        // 나머지는 남아 있어야 원인을 읽을 수 있다
-        assertThat(masked).contains("timeout");
+    @Test
+    @DisplayName("200 인데 events 가 없는 본문도 실패 문장에 원문이 실리지 않는다")
+    void bodyWithoutEventsIsNotKept() {
+        String body = "{\"msg\":\"wrong appKey(" + FAKE_KEY + ") format\",\"code\":-401}";
+
+        assertThatThrownBy(() -> KakaoHolidayClient.parse(body, 2026))
+                .isInstanceOf(HolidayLookupException.class)
+                .hasMessageContaining("code=-401")
+                .hasMessageNotContaining(FAKE_KEY);
+        assertThatThrownBy(() -> KakaoHolidayClient.parse("<html>" + FAKE_KEY + "</html>", 2026))
+                .isInstanceOf(HolidayLookupException.class)
+                .hasMessageNotContaining(FAKE_KEY);
     }
 
     // ───────────────────────── 거푸집 ─────────────────────────

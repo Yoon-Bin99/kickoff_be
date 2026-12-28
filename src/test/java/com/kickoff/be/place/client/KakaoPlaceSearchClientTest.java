@@ -1,14 +1,21 @@
 package com.kickoff.be.place.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withUnauthorizedRequest;
 
+import com.kickoff.be.common.BusinessException;
 import com.kickoff.be.place.dto.Place;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -63,6 +70,25 @@ class KakaoPlaceSearchClientTest {
         client(builder).search("Olympic Park FC", 10);
 
         server.verify();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("카카오가 오류 본문에 키를 되돌려 줘도 로그에는 상태·오류 코드만 남는다")
+    void failureDoesNotLogEchoedKey(CapturedOutput output) {
+        String fakeKey = "FAKEMAPKEY0000TEST0000";
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(anything()).andRespond(withUnauthorizedRequest()
+                .body("{\"msg\":\"wrong appKey(" + fakeKey + ") format\",\"code\":-401}")
+                .contentType(MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> new KakaoPlaceSearchClient(new PlaceProperties(fakeKey), builder)
+                .search("강서", 5))
+                .isInstanceOf(BusinessException.class);
+
+        assertThat(output).contains("카카오 장소 검색 실패 — HTTP 401 code=-401")
+                .doesNotContain(fakeKey);
     }
 
     private static KakaoPlaceSearchClient client(RestClient.Builder builder) {

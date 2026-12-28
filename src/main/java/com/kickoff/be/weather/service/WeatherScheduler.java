@@ -1,5 +1,6 @@
 package com.kickoff.be.weather.service;
 
+import com.kickoff.be.common.ExternalFailure;
 import java.time.OffsetDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -64,7 +65,8 @@ public class WeatherScheduler {
         try {
             task.run();
         } catch (RuntimeException e) {
-            log.warn("날씨 받아 오기 실패 ({}) — {}", trigger, e.getMessage());
+            // 메시지는 남기지 않는다 — 기상청 호출 예외라면 인증키가 든 주소가 실린다.
+            log.warn("날씨 받아 오기 실패 ({}) — {}", trigger, ExternalFailure.describe(e));
         }
     }
 }

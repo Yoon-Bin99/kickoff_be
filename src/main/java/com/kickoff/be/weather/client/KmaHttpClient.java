@@ -1,5 +1,6 @@
 package com.kickoff.be.weather.client;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.weather.client.dto.DayTemperature;
 import com.kickoff.be.weather.client.dto.HourSlot;
 import com.kickoff.be.weather.client.dto.MidDay;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -53,15 +55,25 @@ public class KmaHttpClient implements KmaClient {
     /** 인증 실패는 기동 뒤 한 번만 분명히 남긴다 (계약서 §8-3). 주기마다 찍으면 묻힌다. */
     private final AtomicBoolean failureLogged = new AtomicBoolean();
 
+    @Autowired
     public KmaHttpClient(WeatherProperties properties) {
+        this(properties, RestClient.builder().requestFactory(timeoutFactory()));
+    }
+
+    /** 테스트가 가짜 서버를 붙인 빌더를 넘긴다. */
+    KmaHttpClient(WeatherProperties properties, RestClient.Builder builder) {
         this.properties = properties;
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(TIMEOUT);
-        factory.setReadTimeout(TIMEOUT);
-        this.restClient = RestClient.builder().requestFactory(factory).build();
+        this.restClient = builder.build();
         log.info("기상청 인증키 {} — 입구 {}",
                 properties.isConfigured() ? "설정됨" : "없음 (weather 는 전부 null 이다)",
                 properties.provider());
+    }
+
+    private static SimpleClientHttpRequestFactory timeoutFactory() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(TIMEOUT);
+        factory.setReadTimeout(TIMEOUT);
+        return factory;
     }
 
     @Override
@@ -197,7 +209,8 @@ public class KmaHttpClient implements KmaClient {
                     .body(Map.class);
         } catch (RuntimeException e) {
             // 인증 오류는 XML 로 오기도 해서 JSON 으로 읽다가 여기로 떨어진다.
-            logFirstFailure(path, e.getMessage());
+            // 예외 메시지는 쓰지 않는다 — I/O 오류 문장에는 인증키가 든 주소 전체가 실린다.
+            logFirstFailure(path, ExternalFailure.describe(e));
             return null;
         }
         if (body == null || !(body.get("response") instanceof Map<?, ?> response)) {

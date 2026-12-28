@@ -2,6 +2,7 @@ package com.kickoff.be.verification.service;
 
 import com.kickoff.be.common.BusinessException;
 import com.kickoff.be.common.ErrorCode;
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.common.LogMask;
 import com.kickoff.be.oauth.repository.SocialAccountRepository;
 import com.kickoff.be.sms.client.SmsClient;
@@ -124,7 +125,9 @@ public class PhoneVerificationService {
         } catch (RuntimeException e) {
             // 번호는 가린다. 이 줄은 운영에서 찍히고, 발송 대상은 아직 회원도 아닌
             // 사람일 수 있다(가입 전 인증). 뒤 4자리면 문의가 왔을 때 대조하기에 족하다.
-            log.warn("인증번호 발송 실패 — phone={}", LogMask.phone(phone), e);
+            // 예외를 통째로 찍지 않는다 — 제공자 예외의 메시지에는 응답 본문 원문이 실린다.
+            log.warn("인증번호 발송 실패 — phone={} {}", LogMask.phone(phone),
+                    ExternalFailure.describe(e));
             throw new BusinessException(ErrorCode.SMS_SEND_FAILED);
         }
     }

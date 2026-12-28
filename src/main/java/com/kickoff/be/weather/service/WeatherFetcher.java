@@ -1,5 +1,6 @@
 package com.kickoff.be.weather.service;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.post.repository.MatchPostRepository;
 import com.kickoff.be.weather.client.KmaClient;
 import com.kickoff.be.weather.client.WeatherProperties;
@@ -119,7 +120,7 @@ public class WeatherFetcher {
                     .ifPresent(forecast -> store.putShortTerm(area.gridKey(), forecast));
         } catch (RuntimeException e) {
             // 경계가 이미 삼키지만, 한 지역의 사고가 주기 전체를 멈추지 않게 한 겹 더 둔다.
-            log.debug("단기예보 받기 실패 — {} {}", area.displayName(), e.getMessage());
+            log.debug("단기예보 받기 실패 — {} {}", area.displayName(), ExternalFailure.describe(e));
         }
         return 1;
     }
@@ -138,7 +139,8 @@ public class WeatherFetcher {
                 client.midLand(area.midLandRegId(), base)
                         .ifPresent(forecast -> store.putMidLand(area.midLandRegId(), forecast));
             } catch (RuntimeException e) {
-                log.debug("중기육상예보 받기 실패 — {} {}", area.midLandRegId(), e.getMessage());
+                log.debug("중기육상예보 받기 실패 — {} {}", area.midLandRegId(),
+                        ExternalFailure.describe(e));
             }
         }
         if (budget.take()) {
@@ -148,7 +150,8 @@ public class WeatherFetcher {
                         .ifPresent(forecast ->
                                 store.putMidTemperature(area.midTaRegId(), forecast));
             } catch (RuntimeException e) {
-                log.debug("중기기온 받기 실패 — {} {}", area.midTaRegId(), e.getMessage());
+                log.debug("중기기온 받기 실패 — {} {}", area.midTaRegId(),
+                        ExternalFailure.describe(e));
             }
         }
         return calls;

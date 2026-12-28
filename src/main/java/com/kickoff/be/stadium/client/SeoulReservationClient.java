@@ -1,5 +1,6 @@
 package com.kickoff.be.stadium.client;
 
+import com.kickoff.be.common.ExternalFailure;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -96,7 +97,9 @@ public class SeoulReservationClient {
                     .retrieve()
                     .body(String.class);
         } catch (RuntimeException e) {
-            throw new SeoulReservationException("서울 공공서비스예약 API 호출 실패 — " + e.getMessage());
+            // 예외 메시지는 쓰지 않는다 — I/O 오류 문장에는 키가 든 주소 전체가 실린다.
+            throw new SeoulReservationException(
+                    "서울 공공서비스예약 API 호출 실패 — " + ExternalFailure.describe(e));
         }
         return parse(body);
     }
@@ -119,15 +122,15 @@ public class SeoulReservationClient {
             root = MAPPER.readValue(body, Map.class);
         } catch (RuntimeException e) {
             // 인증키 오류 등은 JSON 이 아니라 XML 로 온다. 앞부분을 남겨야 원인이 보인다.
-            throw new SeoulReservationException("응답을 JSON 으로 읽지 못했다 — " + head(body));
+            throw new SeoulReservationException("응답을 JSON 으로 읽지 못했다 (" + body.length() + "자)");
         }
         if (!(root.get(SERVICE) instanceof Map<?, ?> service)) {
             // {"RESULT":{"CODE":"INFO-200",...}} 처럼 서비스 키 없이 결과만 오는 경우다.
-            throw new SeoulReservationException("응답에 " + SERVICE + " 가 없다 — " + head(body));
+            throw new SeoulReservationException("응답에 " + SERVICE + " 가 없다" + codeSuffix(body));
         }
         requireOk((Map<String, Object>) service);
         if (!(service.get("row") instanceof List<?> rows)) {
-            throw new SeoulReservationException("응답에 row 가 없다 — " + head(body));
+            throw new SeoulReservationException("응답에 row 가 없다" + codeSuffix(body));
         }
         return rows.stream()
                 .filter(Map.class::isInstance)
@@ -143,7 +146,7 @@ public class SeoulReservationClient {
         Object code = result.get("CODE");
         if (code != null && !"INFO-000".equals(code)) {
             throw new SeoulReservationException(
-                    "서울 API 가 " + code + " 를 돌려줬다 — " + result.get("MESSAGE"));
+                    "서울 API 가 " + code + " 를 돌려줬다");
         }
     }
 
@@ -173,7 +176,9 @@ public class SeoulReservationClient {
         return s.isEmpty() ? null : s;
     }
 
-    private static String head(String body) {
-        return body.length() <= 200 ? body : body.substring(0, 200) + "…";
+    /** 본문 원문은 싣지 않는다. 오류 코드만 꺼내 붙인다. */
+    private static String codeSuffix(String body) {
+        String code = ExternalFailure.codeIn(body);
+        return code == null ? "" : " — code=" + code;
     }
 }

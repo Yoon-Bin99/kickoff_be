@@ -1,5 +1,6 @@
 package com.kickoff.be.push.client;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.push.dto.PushMessage;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,7 @@ public class ExpoPushClient implements PushClient {
                     .body(Map.class);
             logTicketErrors(body);
         } catch (RuntimeException e) {
-            log.warn("푸시 발송 실패 — {}건, 사유: {}", messages.size(), e.getMessage());
+            log.warn("푸시 발송 실패 — {}건, 사유: {}", messages.size(), ExternalFailure.describe(e));
         }
     }
 
@@ -55,7 +56,10 @@ public class ExpoPushClient implements PushClient {
         }
         for (Object ticket : tickets) {
             if (ticket instanceof Map<?, ?> map && "error".equals(map.get("status"))) {
-                log.warn("푸시 티켓 실패 — {}", map);
+                // 티켓의 message 문장에는 받는 기기의 푸시 토큰이 들어 있다. 오류 코드만 남긴다.
+                Object details = map.get("details");
+                log.warn("푸시 티켓 실패 — code={}", details instanceof Map<?, ?> d
+                        ? ExternalFailure.codeIn(d) : null);
             }
         }
     }

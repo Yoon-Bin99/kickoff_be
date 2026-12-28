@@ -2,6 +2,7 @@ package com.kickoff.be.place.client;
 
 import com.kickoff.be.common.BusinessException;
 import com.kickoff.be.common.ErrorCode;
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.place.dto.Place;
 import java.util.List;
 import java.util.Map;
@@ -50,8 +51,10 @@ public class KakaoPlaceSearchClient implements PlaceSearchClient {
                     .body(Map.class);
         } catch (RuntimeException e) {
             // 카카오가 거부하는 이유는 여러 가지다 (키 무효, 서비스 미활성, 쿼터). 사유를 로그로
-            // 남겨야 콘솔 설정 문제인지 코드 문제인지 사후에 구분할 수 있다.
-            log.warn("카카오 장소 검색 실패 — {}", e.getMessage());
+            // 남겨야 콘솔 설정 문제인지 코드 문제인지 사후에 구분할 수 있다. 다만 응답 본문은
+            // 남기지 않는다 — 키 형식 오류에서는 보낸 키가 본문에 되돌아온다. 상태·오류 코드면
+            // 원인을 가르기에 충분하다.
+            log.warn("카카오 장소 검색 실패 — {}", ExternalFailure.describe(e));
             throw new BusinessException(ErrorCode.PLACE_SEARCH_FAILED);
         }
         if (body == null || !(body.get("documents") instanceof List<?> documents)) {

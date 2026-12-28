@@ -1,5 +1,6 @@
 package com.kickoff.be.passwordreset.service;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.common.LogMask;
 import com.kickoff.be.common.ServiceContactProperties;
 import com.kickoff.be.email.client.EmailClient;
@@ -46,7 +47,10 @@ public class PasswordResetMailSender {
             emailClient.send(event.email(), SUBJECT, body(event.code()));
         } catch (RuntimeException e) {
             // 로그가 유일한 흔적이다. 사용자는 204 를 받았고, 코드가 안 오면 재요청한다.
-            log.warn("비밀번호 재설정 메일 발송 실패 — to={}", LogMask.email(event.email()), e);
+            // 예외를 통째로 찍지 않는다 — 제공자 예외의 메시지에는 응답 본문 원문이, SMTP 예외에는
+            // 받는 주소가 실린다.
+            log.warn("비밀번호 재설정 메일 발송 실패 — to={} {}", LogMask.email(event.email()),
+                    ExternalFailure.describe(e));
         }
     }
 

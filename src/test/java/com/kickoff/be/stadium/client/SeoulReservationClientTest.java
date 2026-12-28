@@ -2,13 +2,18 @@ package com.kickoff.be.stadium.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 
 /**
  * 서울 공공서비스예약 응답 파싱 (계약서 §8-1, v1.27.0).
@@ -104,5 +109,22 @@ class SeoulReservationClientTest {
             assertThat(in).as("픽스처가 있어야 한다").isNotNull();
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    /** 서울 열린데이터는 인증키를 <b>주소의 경로</b>로 받는다. I/O 오류 문장에 그 주소가 실린다. */
+    @Test
+    @DisplayName("호출이 실패해도 실패 문장에 키가 든 주소가 실리지 않는다")
+    void failureDoesNotCarryKey() {
+        String fakeKey = "FAKESEOULKEY0000TEST";
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(anything()).andRespond(withException(new SocketTimeoutException("Read timed out")));
+        SeoulReservationClient client =
+                new SeoulReservationClient(new SeoulOpenDataProperties(fakeKey), builder);
+
+        assertThatThrownBy(client::fetchAll)
+                .isInstanceOf(SeoulReservationException.class)
+                .hasMessageContaining("SocketTimeoutException")
+                .hasMessageNotContaining(fakeKey);
     }
 }
