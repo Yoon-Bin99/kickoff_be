@@ -41,11 +41,18 @@ public class RetentionCleanupJob {
     private static final Duration PASSWORD_RESET_RETENTION = Duration.ofDays(7);
 
     /**
-     * 운영자 접속기록 (계약서 §7-2 — 1년 보관).
+     * 운영자 접속기록의 삭제 기준 (계약서 §7-2 — 1년 보관).
      *
      * 다른 기록과 달리 <b>대상 이용자가 탈퇴해도</b> 이 기간까지 남는다(법령상 보관).
+     *
+     * <b>날 수가 아니라 달력으로 센다.</b> 다른 기간은 "이만큼까지만 둔다"(최대 보관)라 하루
+     * 일찍 지워도 약속을 어기지 않지만, 접속기록은 "1년 이상 둔다"(최소 보관)라 하루라도
+     * 모자라면 안 된다. 365일로 세면 2월 29일이 낀 해에 하루 모자란 채 지워진다. 그래서
+     * 달력 1년에 하루를 더 얹어, 시각이 어디에 걸려도 만 1년이 지난 뒤에 지워지게 한다.
      */
-    private static final Duration OPERATOR_AUDIT_RETENTION = Duration.ofDays(365);
+    static OffsetDateTime operatorAuditCutoff(OffsetDateTime now) {
+        return now.minusYears(1).minusDays(1);
+    }
 
     private final PhoneVerificationRepository phoneVerificationRepository;
     private final PasswordResetCodeRepository passwordResetCodeRepository;
@@ -66,7 +73,7 @@ public class RetentionCleanupJob {
         long resets = passwordResetCodeRepository
                 .deleteByCreatedAtBefore(now.minus(PASSWORD_RESET_RETENTION));
         long auditLogs = auditLogRepository
-                .deleteByCreatedAtBefore(now.minus(OPERATOR_AUDIT_RETENTION));
+                .deleteByCreatedAtBefore(operatorAuditCutoff(now));
 
         // 건수만 남긴다. 무엇을 지웠는지 적으면 파기 목적으로 도는 작업이 그 값을
         // 로그에 다시 심는 꼴이 된다.

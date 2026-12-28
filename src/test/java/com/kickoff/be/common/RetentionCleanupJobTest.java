@@ -77,6 +77,73 @@ class RetentionCleanupJobTest extends IntegrationTestSupport {
                 .isEmpty();
     }
 
+    /**
+     * 접속기록은 "1년 이상" 보관이다(최소 보관). 365일로 세던 때는 1년에서 반나절 모자란 줄이
+     * 지워졌다 — 그 줄이 남는지가 바뀐 기준의 핵심이다.
+     */
+    @Test
+    @DisplayName("운영자 접속기록은 달력 1년 + 1일이 지나야 지운다")
+    void purgesOperatorAuditLogsAfterCalendarYearPlusOneDay() {
+        OffsetDateTime now = OffsetDateTime.now();
+        Long kept = saveAuditLog(now.minusYears(1).minusHours(12));
+        Long purged = saveAuditLog(now.minusYears(1).minusDays(2));
+
+        job.purgeExpiredRecords();
+
+        assertThat(auditLogRepository.findById(kept))
+                .as("1년 하고 반나절 전 — 아직 1년 + 1일이 안 지났다")
+                .isPresent();
+        assertThat(auditLogRepository.findById(purged))
+                .as("1년 하고 이틀 전 — 지운다")
+                .isEmpty();
+    }
+
+    /**
+     * 윤년 경계. 2027-03-01 에 생긴 줄을 365일로 세면 2028-02-29 에 이미 지울 대상이 되는데,
+     * 그날은 아직 달력 1년이 차지 않았다.
+     */
+    @Test
+    @DisplayName("2월 29일이 낀 해에도 접속기록이 1년을 채우기 전에 지워지지 않는다")
+    void operatorAuditCutoffAcrossLeapDay() {
+        OffsetDateTime created = at(2027, 3, 1);
+
+        // 365일째(2028-02-29), 366일째(2028-03-01), 367일째(2028-03-02)에는 남는다
+        for (OffsetDateTime now : new OffsetDateTime[] {
+                at(2028, 2, 29), at(2028, 3, 1), at(2028, 3, 2)}) {
+            assertThat(created.isBefore(RetentionCleanupJob.operatorAuditCutoff(now)))
+                    .as("%s 에는 남는다", now.toLocalDate())
+                    .isFalse();
+        }
+        assertThat(created.isBefore(RetentionCleanupJob.operatorAuditCutoff(
+                at(2028, 3, 2).plusSeconds(1))))
+                .as("1년 + 1일이 지나면 지운다")
+                .isTrue();
+
+        // 2월 29일에 생긴 줄 — 이듬해에 그 날짜가 없어도 1년을 채운다
+        OffsetDateTime leapDay = at(2028, 2, 29);
+        assertThat(RetentionCleanupJob.operatorAuditCutoff(at(2029, 2, 28)))
+                .isEqualTo(at(2028, 2, 27));
+        assertThat(leapDay.isBefore(RetentionCleanupJob.operatorAuditCutoff(at(2029, 3, 1))))
+                .as("2029-03-01 에는 아직 남는다")
+                .isFalse();
+        assertThat(leapDay.isBefore(RetentionCleanupJob.operatorAuditCutoff(at(2029, 3, 2))))
+                .as("2029-03-02 에는 지운다")
+                .isTrue();
+    }
+
+    private static OffsetDateTime at(int year, int month, int day) {
+        return OffsetDateTime.of(year, month, day, 4, 30, 0, 0,
+                java.time.ZoneOffset.ofHours(9));
+    }
+
+    private Long saveAuditLog(OffsetDateTime createdAt) {
+        operatorGuard.record(null, "운영자 세션 실패", null, null);
+        Long id = auditLogRepository.findAll().stream()
+                .mapToLong(log -> log.getId()).max().orElseThrow();
+        backdate("operator_audit_logs", id, createdAt);
+        return id;
+    }
+
     private OffsetDateTime daysAgo(int days) {
         return OffsetDateTime.now().minusDays(days);
     }
