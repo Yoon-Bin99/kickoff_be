@@ -1,7 +1,14 @@
-# Kickoff API 계약 v1 (현재 v1.41.1)
+# Kickoff API 계약 v1 (현재 v1.42.0)
 
 조기축구 팀 매칭 앱. 이 문서가 FE/BE/채팅 서버 사이의 **단일 진실 공급원**이다.
 변경이 필요하면 임의로 고치지 말고 supervisor에게 보고할 것.
+
+> v1.42.0 (2026-12-28): **관리자 페이지 — 대시보드·시스템 기록 (§7-3 신설, YOON 요청)**. 운영자가 서비스 현황을 한눈에 보고
+> 운영자 기능의 사용 기록을 화면에서 확인한다. ① `GET /api/admin/dashboard` — 합계·기간별 숫자·처리할 일·30일 추이·지역 분포
+> (개인을 알아볼 값은 없다). ② `GET /api/admin/audit-logs` — §7-2 감사 기록의 조회 API(지금까지는 DB에서만 볼 수 있었다). 이 조회도
+> 감사 기록에 남는다. ③ `GET /api/admin/system` — 서버 버전·가동 시간·스위치·외부 연동 키의 **설정 여부**(값은 싣지 않는다)·채팅
+> 전달 대기·날씨 수신 상태. 셋 다 조회 전용이고 인증은 §7-2 「운영자 인증」 그대로다. ④ 성사 통계를 위해 매칭 신청에 수락 시각을
+> 둔다(응답 모양 변화 없음). 새 에러 코드 없음. 서버 오류 기록 보기와 회원·팀 조회는 이번 범위 밖(§7-3 끝).
 
 > v1.41.1 (2026-12-04): §3 — 약관 v3·개인정보처리방침 v3 시행(2026-12-04)에 맞춰 현행 시행일 표기를
 > `2026-12-04T00:00:00+09:00`로 고친다. 동작·필드 변경 없음(BE 설정값 `kickoff.legal.effective-at`과 문서가 함께 바뀐다).
@@ -2411,7 +2418,7 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
 **감사 기록 (v1.35.1)**: 운영자 API의 모든 호출과 운영자 세션 발급 시도(성공·실패)를 DB에 남긴다 — 운영자 계정, 시각, 접속 IP,
 수행한 일(예: 문의방 목록·문의방 열람·답장·신고 목록·신고 열람·신고 조치·이용 제한 해제·OTP 성공/실패), 대상이 된 이용자
 (userId — 목록 조회는 생략), 대상 식별값(신고 id 등). 내용(문의 본문·대화)은 적지 않는다. **1년 뒤 지운다**(하루 한 번).
-대상 이용자가 탈퇴해도 이 기록은 기간까지 남는다(법령상 보관 — 처리방침에 적는다). 조회 API는 없다(운영자가 DB에서 본다).
+대상 이용자가 탈퇴해도 이 기록은 기간까지 남는다(법령상 보관 — 처리방침에 적는다). 조회는 §7-3 `GET /api/admin/audit-logs`(v1.42.0 — 그전에는 조회 API가 없었다).
 
 ### 운영자 API — 인증 필요, 운영자만 (§7-1의 운영자. 아니면 403 `FORBIDDEN`)
 
@@ -2603,6 +2610,159 @@ data: `{ "type": "SUPPORT_MESSAGE", "userId": 5 }` (userId는 방 주인 — 운
 - **운영자의 명단 한 줄 삭제 (v1.40.0)**: 운영자에게는 팀 페이지의 명단에서 계정과 이어지지 않은 줄에 "운영자 삭제"가 보인다.
   확인창(v1.40.1): "감독에게 먼저 삭제를 요청했나요? 이 줄을 명단에서 삭제할까요? 되돌릴 수 없고, 감독에게 알림이 갑니다." 409 `MEMBER_HAS_ACCOUNT`는 "가입한 계정과 이어진 줄은 지울 수
   없어요". 운영자 세션이 없으면 OTP 화면을 거친다.
+
+## 7-3. 관리자 페이지 — 대시보드·시스템 기록 (v1.42.0)
+
+운영자가 서비스가 어떻게 돌아가는지 한눈에 보고, 운영자 기능으로 누가 무엇을 했는지 화면에서 확인하는 곳이다. 기존 운영자
+메뉴(§7-1 문의함, §7-2 신고함)의 첫 화면이 된다.
+
+- **인증**: §7-2 「운영자 인증」 그대로 — 로그인 + 운영자 계정(§7-1) + 운영자 세션(`X-Operator-Token`). 검사 순서와 에러도 같다.
+- **조회 전용**: 이 절의 API는 아무것도 바꾸지 않는다.
+- **개인정보를 싣지 않는다**: 통계는 합계 숫자뿐이다. 이름·이메일·전화번호·글 내용이 응답에 없다. 감사 기록 조회만
+  운영자 계정의 별명과 접속 IP, 대상 이용자의 **번호**(userId)를 보인다 — 이름으로 풀지 않는다.
+- **날짜 경계는 Asia/Seoul**이다. "오늘"은 서울 기준 0시부터 지금까지.
+- 셋 다 `/api/admin/**`이라 호출이 감사 기록에 남는다(§7-2). 수행한 일은 「대시보드 열람」·「감사 기록 열람」·「시스템 상태
+  열람」, 대상은 없다.
+
+### GET /api/admin/dashboard — 운영자만
+
+200 →
+
+```json
+{
+  "generatedAt": "2026-12-28T10:00:00+09:00",
+  "totals": { "users": 120, "teams": 34, "posts": 210, "openPosts": 18, "matches": 96, "reviews": 80 },
+  "periods": {
+    "today":      { "newUsers": 2,  "newTeams": 1,  "newPosts": 3,  "matches": 1,  "reports": 0, "supportMessages": 4 },
+    "last7Days":  { "newUsers": 9,  "newTeams": 3,  "newPosts": 14, "matches": 6,  "reports": 1, "supportMessages": 11 },
+    "last30Days": { "newUsers": 40, "newTeams": 11, "newPosts": 61, "matches": 27, "reports": 2, "supportMessages": 35 }
+  },
+  "todo": { "openReports": 1, "tempHiddenReports": 2, "hideExpiringSoon": 0, "supportWaiting": 1, "suspendedUsers": 0 },
+  "daily": [
+    { "date": "2026-11-29", "newUsers": 0, "newTeams": 0, "newPosts": 1, "matches": 0 }
+  ],
+  "regions": [
+    { "region": "서울 마포구", "teams": 5, "openPosts": 3 }
+  ]
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `generatedAt` | 이 숫자를 센 시각. BE는 결과를 **60초까지** 들고 있다가 다시 줄 수 있다 — FE는 이 시각을 화면에 적는다 |
+| `totals.users` | 지금 있는 계정 수(탈퇴한 계정은 지워지므로 들어가지 않는다) |
+| `totals.teams` | 팀 수 |
+| `totals.posts` / `openPosts` | 모집글 전체 수 / 그중 `OPEN`이고 경기 시각(`matchAt`)이 지금 이후인 글 |
+| `totals.matches` | 성사된 매칭 — 지금 상태가 `ACCEPTED`인 신청 수(`MATCH_CANCELED`는 세지 않는다) |
+| `totals.reviews` | 리뷰 수 |
+| `periods.*` | `today`: 오늘 0시~지금. `last7Days`·`last30Days`: **오늘을 포함한** 최근 7일·30일 |
+| `periods.*.newUsers`·`newTeams`·`newPosts` | 그 기간에 만들어진(`createdAt`) 것 중 지금 남아 있는 수 |
+| `periods.*.matches` | 그 기간에 **수락된** 신청 중 지금도 `ACCEPTED`인 수(수락 시각 기준) |
+| `periods.*.reports` | 그 기간에 접수된 신고 건수(`source` 무관, §7-2) |
+| `periods.*.supportMessages` | 그 기간에 **이용자가 보낸** 문의 메시지 수(AI·운영자의 답은 세지 않는다, §7-1) |
+| `todo.openReports` / `tempHiddenReports` | 신고 상태가 `OPEN` / `TEMP_HIDDEN`인 건수 |
+| `todo.hideExpiringSoon` | 임시 가림 기한(`hiddenUntil`)이 **7일 안으로** 남은 건수(§7-2의 강조 기준과 같다) |
+| `todo.supportWaiting` | 운영자 연결 상태인 문의방 중 **마지막 메시지가 이용자의 것**인 방 수(답을 기다리는 방) |
+| `todo.suspendedUsers` | 지금 이용 제한 중인 계정 수 |
+| `daily` | 오늘을 포함한 최근 **30일**, 날짜 오름차순, 원소 30개. 아무 일도 없던 날도 0으로 채운다. 세는 법은 `periods`와 같다 |
+| `regions` | 팀이 많은 지역 순으로 **최대 10개**. `region`은 팀·글의 지역 값 그대로(§4·§5). `teams`: 그 지역의 팀 수, `openPosts`: 그 지역의 `openPosts`(위 정의). 팀 수가 같으면 `openPosts` 많은 순, 그다음 이름순 |
+
+- **수락 시각**: `periods.*.matches`와 `daily[].matches`를 세려고 BE는 매칭 신청에 수락된 시각을 둔다(새 열). 이 변경 전에
+  수락된 행은 그 행의 마지막 수정 시각으로 채운다. 신청 응답(§6 `RequestResponse`)의 모양은 바뀌지 않는다.
+- 숫자는 모두 0 이상의 정수다. 데이터가 없으면 0이고 `regions`는 `[]`다.
+
+### GET /api/admin/audit-logs — 운영자만
+
+`?page=0&size=50&action=&operatorUserId=&from=&to=` → `PageResponse<AuditLogEntry>`(`createdAt` DESC, 같으면 `id` DESC).
+
+```json
+{ "id": 501, "operatorUserId": 1, "operatorNickname": "김주장", "action": "신고 열람",
+  "targetUserId": 2, "targetId": 31, "targetTeamId": null, "ip": "203.0.113.10",
+  "createdAt": "2026-12-28T10:00:00+09:00" }
+```
+
+- `size`: 1~100, 기본 50. 범위를 벗어나면 400 `VALIDATION_FAILED`.
+- `action`: 수행한 일의 문구와 **완전히 같은** 것만(§7-2 「감사 기록」의 문구 — 「신고 열람」·「운영자 세션 실패」 등). 생략하면 전부.
+- `operatorUserId`: 그 운영자 계정의 기록만. 생략하면 전부.
+- `from`·`to`: `YYYY-MM-DD`(서울 기준 날짜, **양 끝 포함**). 한쪽만 줄 수 있다. 형식이 틀리거나 `from`이 `to`보다 늦으면 400
+  `VALIDATION_FAILED`.
+- `operatorNickname`: 그 계정의 지금 별명. 계정이 없어졌으면 `null`. `operatorUserId`는 세션 발급 실패처럼 계정을 알 수 없는
+  기록에서 `null`일 수 있다.
+- `targetUserId`·`targetId`·`targetTeamId`·`ip`: 기록된 그대로. 없으면 `null`. **대상 이용자를 이름으로 풀지 않는다** — 접속기록
+  화면이 또 하나의 개인정보 조회 창구가 되지 않게 한다.
+- 보관 기간(1년)과 탈퇴 뒤에도 남는 규칙은 §7-2 그대로다. 이 API로 기록을 고치거나 지울 수 없다.
+
+### GET /api/admin/system — 운영자만
+
+200 →
+
+```json
+{
+  "server": { "version": "b1fa7ef", "startedAt": "2026-12-09T21:55:00+09:00", "uptimeSeconds": 1600000,
+              "profile": "prod", "dbMigration": "36" },
+  "switches": { "signupOpen": false, "sms": false, "email": false, "push": false, "aiSupport": false,
+                "seedData": false, "adminAccountDeletion": false },
+  "integrations": [
+    { "key": "KAKAO_LOGIN", "configured": true }
+  ],
+  "chat": { "outboxPending": 0, "outboxDead": 0, "oldestPendingAt": null },
+  "weather": { "configured": true, "lastFetchedAt": "2026-12-28T09:00:00+09:00", "callsToday": 14 }
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `server.version` | 돌고 있는 BE의 커밋 번호(짧은 형태). 빌드에 박힌 값을 쓰고, 알 수 없으면 `null` |
+| `server.startedAt` / `uptimeSeconds` | 이 서버 프로세스가 뜬 시각 / 그 뒤로 지난 초 |
+| `server.profile` | 실행 프로파일(`dev`·`prod` 등) |
+| `server.dbMigration` | 적용된 마지막 DB 마이그레이션 버전(문자열). 마이그레이션을 쓰지 않는 프로파일이면 `null` |
+| `switches.*` | BE의 켜고 끄는 설정의 **지금 값**(boolean) — `signupOpen`(`SIGNUP_ENABLED`), `sms`(`SMS_ENABLED`), `email`(`EMAIL_ENABLED`), `push`(`PUSH_ENABLED`), `aiSupport`(`AI_SUPPORT_ENABLED`), `seedData`(`SEED_DATA`), `adminAccountDeletion`(`ADMIN_ACCOUNT_DELETION_ENABLED`) |
+| `integrations` | 외부 연동마다 키가 **들어 있는지**만(boolean). 순서는 아래 표 그대로, 항목은 항상 전부 |
+| `chat.outboxPending` / `outboxDead` | 채팅 서버로 전달을 기다리는 사건 수 / 재시도를 포기한 사건 수(§10) |
+| `chat.oldestPendingAt` | 기다리는 사건 중 가장 오래된 것의 생성 시각. 없으면 `null` |
+| `weather.configured` | 날씨 인증키가 들어 있는지 |
+| `weather.lastFetchedAt` | 마지막으로 날씨를 받아 온 시각(서버가 뜬 뒤 한 번도 없으면 `null`) |
+| `weather.callsToday` | 오늘 기상청을 부른 횟수(§8-3의 하루 한도 셈) |
+
+`integrations[].key`:
+
+| `key` | 무엇 |
+|---|---|
+| `KAKAO_LOGIN` | 카카오 로그인(아이디와 시크릿이 **둘 다** 있어야 `true`) |
+| `NAVER_LOGIN` | 네이버 로그인(둘 다) |
+| `KAKAO_PLACE` | 장소 검색(§5-1) |
+| `KAKAO_HOLIDAY` | 공휴일(§8-2) |
+| `KMA_WEATHER` | 날씨(§8-3) |
+| `SMS` | 문자 발송 키(§3-2) |
+| `EMAIL` | 메일 발송 키(§3-3) |
+| `AI_SUPPORT` | AI 상담 키(§7-1) |
+| `OPERATOR_TOTP` | 운영자 OTP 비밀키(§7-2) |
+| `CHAT_INTERNAL` | 채팅 서버와의 내부 비밀값(§10) |
+
+- **키 값은 어떤 형태로도 싣지 않는다** — 전체·일부·길이·해시 모두 금지. `configured`는 "비어 있지 않다"는 뜻일 뿐, 그 키가
+  실제로 통하는지는 말하지 않는다.
+- 이 응답은 캐시하지 않는다.
+
+### FE 규칙
+
+- **경로**: `/admin`(홈 — 대시보드), `/admin/logs`(감사 기록), `/admin/system`(시스템 상태). 기존 `/admin/reports` 등은 그대로 둔다.
+- **들어가는 길**: 운영자에게만 보이는 기존 운영자 메뉴에서 `/admin`으로 들어간다. 운영자 판별과 OTP 화면은 §7-1·§7-2의 기존
+  흐름 그대로 — `OPERATOR_SESSION_REQUIRED`를 받으면 OTP를 받고 하던 요청을 다시 보낸다.
+- **홈(`/admin`)**: ① 처리할 일(`todo`) — 0이 아닌 항목을 눈에 띄게, 누르면 신고함·문의함으로. ② 오늘·7일·30일 숫자(`periods`).
+  ③ 합계(`totals`). ④ 30일 추이(`daily`) — 가입·팀·글·성사를 날짜별 막대로. ⑤ 지역 표(`regions`). ⑥ 다른 운영자 화면으로 가는
+  메뉴(신고함·문의함·감사 기록·시스템 상태). `generatedAt`을 "○시 ○분 기준"으로 적고 새로고침 버튼을 둔다. 자동으로 다시 부르지 않는다.
+- **감사 기록(`/admin/logs`)**: 표(시각·운영자·수행한 일·대상 번호·IP), 날짜 범위와 수행한 일로 거르기, 페이지 넘기기.
+  대상은 번호 그대로 보인다(이름을 찾아 붙이지 않는다).
+- **시스템 상태(`/admin/system`)**: 서버·스위치·연동·채팅 전달·날씨를 묶음별로. 연동은 "설정됨/없음"으로만 적는다.
+  `outboxDead`가 0보다 크거나 `oldestPendingAt`이 10분보다 오래됐으면 눈에 띄게 표시한다.
+- 웹의 넓은 화면을 기준으로 짜되 폰 폭에서도 깨지지 않아야 한다. 숫자를 못 받아 오면 빈 화면이 아니라 실패 안내와 다시 시도.
+- 이 화면들의 응답을 기기 저장소에 남기지 않는다(운영자 토큰과 같은 원칙).
+
+### 이번 범위 밖 (하지 말 것)
+
+- **서버 오류·경고 기록 보기**: 로그에 외부 키나 개인정보가 섞이지 않게 하는 정리가 먼저다. 그 뒤에 따로 정한다.
+- **회원·팀 찾아보기(목록·상세)**: 운영자가 개인정보를 조회하는 창구가 늘어나는 일이라 법무 검토 뒤에 따로 정한다.
+- 이 화면에서 설정을 바꾸는 기능(스위치 켜고 끄기 등): 하지 않는다 — 설정은 서버 환경변수로만 바꾼다.
 
 ## 8. 푸시 알림 (v1.4.0)
 
