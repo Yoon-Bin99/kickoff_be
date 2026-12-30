@@ -140,6 +140,21 @@ class ErrorCaptureTest {
         assertThat(captured.toString()).doesNotContain(SECRET);
     }
 
+    @Test
+    @DisplayName("표준이 아닌 메서드 글자는 남기지 않는다")
+    void nonStandardMethodIsDropped() {
+        MockHttpServletRequest request = new MockHttpServletRequest(SECRET, "/api/teams/1");
+        request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/teams/{teamId}");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        LoggerFactory.getLogger(OUR_LOGGER).error("처리되지 않은 예외", new IllegalStateException());
+
+        CapturedError captured = only();
+        assertThat(captured.httpMethod()).isNull();
+        assertThat(captured.route()).isEqualTo("/api/teams/{teamId}");
+        assertThat(captured.toString()).doesNotContain(SECRET);
+    }
+
     // ───────────────────────── 묶는 기준
 
     @Test

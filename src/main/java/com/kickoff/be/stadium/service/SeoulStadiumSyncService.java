@@ -1,6 +1,5 @@
 package com.kickoff.be.stadium.service;
 
-import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.stadium.client.SeoulReservationClient;
 import com.kickoff.be.stadium.client.SeoulReservationException;
 import com.kickoff.be.stadium.client.SeoulReservationRow;
@@ -45,7 +44,7 @@ public class SeoulStadiumSyncService {
         try {
             rows = client.fetchAll();
         } catch (SeoulReservationException e) {
-            log.warn("서울 구장 동기화 실패 — 기존 데이터 유지. {}", ExternalFailure.describe(e));
+            log.warn("서울 구장 동기화 실패 — 기존 데이터 유지. {}", e.getMessage());
             return 0;
         }
         if (rows.isEmpty()) {

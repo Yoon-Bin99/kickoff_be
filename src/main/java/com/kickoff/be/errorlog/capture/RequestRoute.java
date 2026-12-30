@@ -1,6 +1,7 @@
 package com.kickoff.be.errorlog.capture;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Set;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -27,6 +28,13 @@ public final class RequestRoute {
         public static final Http NONE = new Http(null, null);
     }
 
+    /**
+     * 메서드는 클라이언트가 보낸 글자 그대로라 아무 문자열이나 올 수 있다. 표준 메서드만 남기고
+     * 나머지는 비워 둔다 — 지어 보낸 글자가 기록에 실리지 않게.
+     */
+    private static final Set<String> STANDARD_METHODS =
+            Set.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
+
     public static Http current() {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         if (!(attributes instanceof ServletRequestAttributes servlet)) {
@@ -34,6 +42,8 @@ public final class RequestRoute {
         }
         HttpServletRequest request = servlet.getRequest();
         Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        return new Http(request.getMethod(), pattern instanceof String route ? route : null);
+        String sent = request.getMethod();
+        String method = sent != null && STANDARD_METHODS.contains(sent) ? sent : null;
+        return new Http(method, pattern instanceof String route ? route : null);
     }
 }
