@@ -1,5 +1,6 @@
 package com.kickoff.be.holiday.service;
 
+import com.kickoff.be.common.ExternalFailure;
 import com.kickoff.be.holiday.client.HolidayLookupException;
 import com.kickoff.be.holiday.client.KakaoHolidayClient;
 import com.kickoff.be.holiday.dto.Holiday;
@@ -95,7 +96,7 @@ public class HolidayService {
             }
             return store(year, holidays, now);
         } catch (HolidayLookupException e) {
-            log.warn("공휴일 조회 실패 — source NONE 으로 내린다. {}", e.getMessage());
+            log.warn("공휴일 조회 실패 — source NONE 으로 내린다. {}", ExternalFailure.describe(e));
             return store(year, null, now);
         }
     }

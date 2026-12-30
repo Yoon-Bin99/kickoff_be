@@ -8,6 +8,8 @@ import com.kickoff.be.admin.service.AdminDashboardService;
 import com.kickoff.be.admin.service.AdminSystemService;
 import com.kickoff.be.auth.jwt.LoginUser;
 import com.kickoff.be.common.PageResponse;
+import com.kickoff.be.errorlog.dto.ErrorLogResponse;
+import com.kickoff.be.errorlog.service.ErrorLogQueryService;
 import com.kickoff.be.operator.service.OperatorGuard;
 import com.kickoff.be.user.entity.User;
 import lombok.RequiredArgsConstructor;
@@ -31,11 +33,13 @@ public class AdminController {
     static final String DASHBOARD = "대시보드 열람";
     static final String AUDIT_LOGS = "감사 기록 열람";
     static final String SYSTEM = "시스템 상태 열람";
+    static final String ERRORS = "오류 기록 열람";
 
     private final OperatorGuard operatorGuard;
     private final AdminDashboardService dashboardService;
     private final AdminAuditLogService auditLogService;
     private final AdminSystemService systemService;
+    private final ErrorLogQueryService errorLogQueryService;
 
     @GetMapping("/api/admin/dashboard")
     public ResponseEntity<DashboardResponse> dashboard(@LoginUser User user) {
@@ -65,5 +69,19 @@ public class AdminController {
     public ResponseEntity<SystemStatusResponse> system(@LoginUser User user) {
         operatorGuard.require(user, SYSTEM, null, null);
         return ResponseEntity.ok(systemService.status());
+    }
+
+    /**
+     * 서버 오류 기록 (v1.43.0). 쿼리를 문자열로 받는 이유는 감사 기록과 같다 — 운영자 검사가 먼저다.
+     */
+    @GetMapping("/api/admin/errors")
+    public ResponseEntity<ErrorLogResponse> errors(
+            @LoginUser User user,
+            @RequestParam(required = false) String days,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        operatorGuard.require(user, ERRORS, null, null);
+        return ResponseEntity.ok(errorLogQueryService.list(days, level, page, size));
     }
 }

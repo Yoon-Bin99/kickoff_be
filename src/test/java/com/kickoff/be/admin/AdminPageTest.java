@@ -296,7 +296,7 @@ class AdminPageTest extends IntegrationTestSupport {
     void systemStatus() throws Exception {
         admin(get("/api/admin/system")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.server.profile").value("test"))
-                .andExpect(jsonPath("$.server.dbMigration").value("36"))
+                .andExpect(jsonPath("$.server.dbMigration").value("37"))
                 .andExpect(jsonPath("$.server.version").value(nullValue()))
                 .andExpect(jsonPath("$.server.uptimeSeconds").isNumber())
                 .andExpect(jsonPath("$.switches.sms").value(true))

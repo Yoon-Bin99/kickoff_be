@@ -54,9 +54,17 @@ public class RetentionCleanupJob {
         return now.minusYears(1).minusDays(1);
     }
 
+    /**
+     * 서버 오류 기록 (계약서 §7-3 「보관」). 마지막으로 난 뒤 이만큼 지난 종류는 지우고, 계속 나는
+     * 종류라도 날짜별 건수는 오늘을 포함한 이만큼만 둔다. 값이 없는 기록이라 "최대 보관" 쪽이다.
+     */
+    static final int SERVER_ERROR_RETENTION_DAYS = 90;
+
     private final PhoneVerificationRepository phoneVerificationRepository;
     private final PasswordResetCodeRepository passwordResetCodeRepository;
     private final com.kickoff.be.operator.repository.OperatorAuditLogRepository auditLogRepository;
+    private final com.kickoff.be.errorlog.repository.ServerErrorGroupRepository errorGroupRepository;
+    private final com.kickoff.be.errorlog.repository.ServerErrorDailyRepository errorDailyRepository;
 
     /**
      * 매일 새벽 4시 30분(KST). 사용자가 가장 적은 시간대다.
@@ -74,10 +82,17 @@ public class RetentionCleanupJob {
                 .deleteByCreatedAtBefore(now.minus(PASSWORD_RESET_RETENTION));
         long auditLogs = auditLogRepository
                 .deleteByCreatedAtBefore(operatorAuditCutoff(now));
+        OffsetDateTime errorCutoff = now.minusDays(SERVER_ERROR_RETENTION_DAYS);
+        errorDailyRepository.deleteOfGroupsLastSeenBefore(errorCutoff);
+        long errorGroups = errorGroupRepository.deleteByLastSeenAtBefore(errorCutoff);
+        long errorDays = errorDailyRepository.deleteByDayBefore(
+                now.atZoneSameInstant(java.time.ZoneId.of("Asia/Seoul")).toLocalDate()
+                        .minusDays(SERVER_ERROR_RETENTION_DAYS - 1L));
 
         // 건수만 남긴다. 무엇을 지웠는지 적으면 파기 목적으로 도는 작업이 그 값을
         // 로그에 다시 심는 꼴이 된다.
         log.info("보관 기간 경과 이력 파기 — 전화 인증 {}건, 비밀번호 재설정 {}건, "
-                + "운영자 접속기록 {}건", verifications, resets, auditLogs);
+                + "운영자 접속기록 {}건, 서버 오류 종류 {}건·날짜별 건수 {}줄",
+                verifications, resets, auditLogs, errorGroups, errorDays);
     }
 }
